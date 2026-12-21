@@ -1,6 +1,6 @@
 # P7 Readiness Report — Migration, Regression & Owner-Gated Release (Phase 7)
 
-> **Date:** 2026-12-22 · **Status:** Local preparation complete; G2 read-only audit + P7-002 prod backup/restore test done; G6 SMTP configured (test mail `250 OK`) and canonical admin rotated (`admin@edunexuspro.com`, old admins demoted/locked). Remaining production steps (**G3 reset, G4 deploy**) remain **OWNER-GATED** (nothing production was reset, migrated or deployed).
+> **Date:** 2026-12-22 · **Status:** G2 audit, P7-002 backup/restore, G6 SMTP, canonical admin rotation and **G4 production deploy** completed. Production: 33 migrations applied, backend/frontend healthy, core smoke pass. Remaining owner-gated step: **G3 reset/archive apply — currently blocked on an SD-015 fix** (reset must preserve public verification for already-issued legacy certificates).
 > **Repo state:** committed & pushed to `origin/master` (`299d6ea`, `5eee25a`; docs updated after).
 
 ## Completed locally (no production access)
@@ -61,8 +61,8 @@
 |---|---|---|
 | G2 | **Read-only production audit** — **DONE 2026-12-22** (`docs/database/P7-PROD-READONLY-AUDIT.md`) | completed |
 | P7-002 prod | ~~Production DB backup + restore test on throwaway instance~~ **DONE 2026-12-22** (backup + off-server copy + restore verified on isolated throwaway container) | completed |
-| G3 | **Execute reset/archive** on production (`reset_legacy_entitlements --apply …`) after review of prod dry-run counts + verified backup — **prod dry-run DONE 2026-12-22 (read-only):** Cert 40, Internship 1, TopicProgress 77, ModuleProgress 229, CourseProgress 41, PracticeAttempt 1, QuizResult 519, Payment 14 / ₹7,988, Coupon 2, Enrollment 14; identity 70 users / 1 ADMIN / digest `e8e8a027…`; apply still needs migrations + explicit approval | P7-003 execution |
-| G4 | **Production deploy** (push code to `master` first, then `scripts/deploy.sh` backup→rsync→build→up; container runs migrations) — admin credentials decision resolved 2026-12-22; SMTP configured | P7-005 |
+| G3 | **Execute reset/archive** on production — **BLOCKED before apply:** dry-run done 2026-12-22 (Cert 40, Internship 1, TopicProgress 77, ModuleProgress 229, CourseProgress 41, PracticeAttempt 1, QuizResult 519, Payment 14 / ₹7,988, Coupon 2, Enrollment 14; identity 70 users / 1 ADMIN / digest `e8e8a027…`), but current apply would delete legacy `CertificateRecord`/`Internship` rows and reset display fields, breaking SD-015 public verification of already-issued certs. Must preserve legacy verification registry first, re-test, fresh backup/dry-run, then explicit owner apply approval | P7-003 execution |
+| G4 | **Production deploy** — **DONE 2026-12-22** (`scripts/deploy.sh`; pre-deploy backup `nexus_20261221_221603.sql`; 33 migrations applied/0 failed; 17 new tables; containers healthy; public/internal 200; admin login 200; SMTP deploy check sent; courses 9, learning paths 0) | completed |
 | G6 | **SMTP config** — **DONE 2026-12-22** (Gmail SMTP `smtp.gmail.com:465`, sender `edunexuspro@gmail.com`, prod test mail `250 OK`) | completed |
 
 ### Notes / risks for production apply

@@ -2,6 +2,22 @@
 
 Format: newest first. Every implementation phase/commit should add an entry with evidence references.
 
+## [2026-12-22] — G4 production deploy + post-deploy smoke (P7-005/P7-006)
+
+### Deployed
+- Synced validated `docker-compose.prod.yml` to `/docker/edunexuspro/` (backup `docker-compose.prod.pre_g4_20261222_034537.yml`): adds `uploads_data` volume, `UPLOAD_DIR=/app/uploads`, SMTP env mapping; `docker compose config` valid.
+- Ran `bash scripts/deploy.sh`: pre-deploy DB backup → `/root/edunexuspro-backups/nexus_20261221_221603.sql`; backend/frontend synced; images `edunexuspro-backend` and `edunexuspro-frontend` rebuilt; stack started; both containers healthy; co-tenant containers untouched.
+- **Migrations applied on start:** 33 total, 0 failed; 17 new tables present; 7/7 new columns present (`User.avatarUploadId/emailNotificationsEnabled`, `CertificateRecord.version/issuedAt`, `QuizQuestion/FinalExamQuestion.explanation`, `Payment.purpose`); 46 public tables.
+- **Post-deploy smoke:**
+  - Backend `/health`: `200`, `{status:'OK', database:'CONNECTED'}`.
+  - Frontend internal `http://127.0.0.1:8090/` `200`; frontend proxy `/health` `200`; public `https://edunexus.kibm.in/` `200`; public `/health` `200`.
+  - Courses API `200` (9 existing courses); learning paths API `200` (0 rows — content seed not run on prod).
+  - Legacy certificate public verify (`/api/certificate/verify/:code`): `200`, `verified:true` (legacy records still live pre-G3).
+  - Canonical admin login: `200`, role `ADMIN`, token issued; `/api/admin/account` `200`; `/api/admin/overview` `200`.
+  - Deployed `emailService.sendMail` test: `sent:true` via production SMTP.
+- **Critical pre-G3 finding (apply NOT run):** `reset_legacy_entitlements.ts --apply` archives/deletes `CertificateRecord` + `Internship` rows and resets User display fields (`fatherName`, `collegeName`, `branchName`, `grade`, `certificateEndDate`), which would break SD-015 public verification of already-issued legacy certificates. Must add a preserved legacy verification registry/fallback and tests before G3 apply.
+- P7-005 core deploy/smoke done; full acceptance (post-reset old-cert policy + new certificate journey) and P7-006 final release entry remain pending G3.
+
 ## [2026-12-22] — G3 production dry-run (read-only)
 
 ### Performed
