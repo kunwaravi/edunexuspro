@@ -2,6 +2,14 @@
 
 Format: newest first. Every implementation phase/commit should add an entry with evidence references.
 
+## [2026-12-22] — P7-006 final smoke + Phase 7 release report
+
+### Added / Verified
+- Full new-platform journey smoke on isolated throwaway DB/app (`127.0.0.1:5055`, fresh DB all 34 migrations, synthetic 1-module course; production untouched by smoke writes): catalog → admin login → student register/login → free module access (no payment/enrollment) → pre-eligibility certificate order blocked 403 → module quiz pass 100 → eligibility requires final exam → final exam pass 100 → eligibility true → certificate blocked before payment 402 → certificate order ₹499 → proof submitted PENDING → certificate still blocked 402 → admin verifies payment → v2 certificate issued VERIFIED → certificate data 200 → PDF download 200 (`application/pdf`, 4,578 bytes, `%PDF`) → public QR verify 200 minimal v2 fields → DB invariants (CERTIFICATE purpose, no enrollment, v2 record). Result: `P7_SMOKE_E2E_PASS` (all 19 steps).
+- Production read-only re-check: containers healthy; public site/public `/health` 200; backend `/health` 200 CONNECTED; 34 migrations/0 failed; admin endpoints 200; 40/40 legacy certificate verify status matches; archive/legacy integrity verified post-G3.
+- Added **`docs/engineering/P7-RELEASE-REPORT.md`**: scope, production state, backups/restore evidence, G3 counts/archive, smoke evidence, automated tests/build, known limitations/follow-ups, rollback references, sign-off.
+- Tracker P7-005/P7-006 marked **VERIFIED**; Phase 7 release status **VERIFIED**.
+
 ## [2026-12-22] — G3 production reset/archive APPLIED (owner-approved)
 
 ### Executed

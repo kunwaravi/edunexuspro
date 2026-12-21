@@ -1,6 +1,6 @@
 # P7 Readiness Report — Migration, Regression & Owner-Gated Release (Phase 7)
 
-> **Date:** 2026-12-22 · **Status:** G2 audit, P7-002 backup/restore, G6 SMTP, canonical admin rotation, G4 production deploy (SD-015 fix deployed, 34 migrations) and **G3 reset/archive APPLIED** completed. Production reset done: legacy activity archived to `archive`, 40 legacy certs preserved in `LegacyCertificateRecord` (verify 40/40 OK), identity unchanged (70 users / 1 ADMIN / digest `e8e8a027…`), backend healthy. Remaining: P7-006 final release entry + post-reset new certificate journey smoke.
+> **Date:** 2026-12-22 · **Status:** **RELEASED / VERIFIED** — G2 audit, P7-002 backup/restore, G6 SMTP, canonical admin rotation, G4 production deploy (SD-015 fix deployed, 34 migrations), G3 reset/archive applied, P7-005/P7-006 final smoke + release report all complete. Production: backend healthy, public site 200, 34 migrations/0 failed, 40/40 legacy cert verify status match, 25 live reset tables 0, archive 938 rows + 70 snapshots, identity 70 users / 1 ADMIN / digest `e8e8a027…`. Full free-learning + certificate-only journey passed on isolated throwaway (`P7_SMOKE_E2E_PASS`). See `docs/engineering/P7-RELEASE-REPORT.md`.
 > **Repo state:** committed & pushed to `origin/master` (`299d6ea`, `5eee25a`; docs updated after).
 
 ## Completed locally (no production access)
