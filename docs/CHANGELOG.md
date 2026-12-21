@@ -2,6 +2,17 @@
 
 Format: newest first. Every implementation phase/commit should add an entry with evidence references.
 
+## [2026-12-22] — G3 production dry-run (read-only)
+
+### Performed
+- Updated `backend/scripts/reset_legacy_entitlements.ts` so pre-migration production schemas are handled safely in dry-run: absent tables are reported and counted as `0`; `--apply` refuses if any expected table is missing until pending migrations are applied. Local demo dry-run regression passed.
+- Ran compiled dry-run read-only via `edunexuspro-backend-1` against production DB (`--dry-run`); **no writes performed**.
+- Production counts to archive/delete: CertificateRecord 40, Internship 1, TopicProgress 77, ModuleProgress 229, CourseProgress 41, PracticeAttempt 1, QuizResult 519, Payment 14, Coupon 2, Enrollment 14; all other reset tables 0.
+- Payments before: 14 VERIFIED, total ₹7,988.
+- Identity before: 70 users, 1 ADMIN, 70 bcrypt hashes, digest `e8e8a027e24f769d89bd303d5b83d408`.
+- Tables absent pending migrations (counted 0): AssignmentSubmissionAttempt, ProjectSubmissionAttempt, ForumReport, FinalExamAttempt, WorkshopStepProgress, PointLedger, Notification, UploadedFile, LearningPath, LearningPathCourse, WorkshopStep, Lab, AssignmentBrief, ProjectBrief, AdminAuditLog.
+- G3 `--apply` still awaits explicit owner approval after deploy/migrations (apply requires all new User columns/tables).
+
 ## [2026-12-22] — Production SMTP configured + canonical admin account rotated (G6 + admin decision)
 
 ### Added / Changed

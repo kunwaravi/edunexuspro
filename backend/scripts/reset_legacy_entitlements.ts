@@ -102,9 +102,16 @@ async function countTable(db: any, table: string): Promise<number> {
   return Number(rows[0]?.count ?? 0);
 }
 
-async function collectCounts(db: any, tables: readonly string[]): Promise<Counts> {
+async function collectCounts(db: any, tables: readonly string[], missing?: string[]): Promise<Counts> {
   const out: Counts = {};
-  for (const t of tables) out[t] = await countTable(db, t);
+  for (const t of tables) {
+    if (!(await tableExists(db, t))) {
+      out[t] = 0;
+      if (missing) missing.push(t);
+      continue;
+    }
+    out[t] = await countTable(db, t);
+  }
   return out;
 }
 
@@ -210,13 +217,25 @@ async function main() {
     return;
   }
 
-  const resetCounts = await collectCounts(prisma, RESET_TABLES);
-  const preservedBefore = await collectCounts(prisma, PRESERVED_TABLES);
+  const missingReset: string[] = [];
+  const missingPreserved: string[] = [];
+  const resetCounts = await collectCounts(prisma, RESET_TABLES, missingReset);
+  const preservedBefore = await collectCounts(prisma, PRESERVED_TABLES, missingPreserved);
   const financial = await financialSummary(prisma);
   const identity = await identitySnapshot(prisma);
 
+  if (apply && (missingReset.length > 0 || missingPreserved.length > 0)) {
+    console.error('✗ REFUSING TO APPLY — database schema is missing expected tables (pending migrations not applied):');
+    for (const t of [...missingReset, ...missingPreserved]) console.error(`   - ${t}`);
+    console.error('Apply pending migrations first, then re-run the dry run before --apply.');
+    process.exit(1);
+  }
+
   console.log('\nPlanned archive + delete counts (live rows):');
   for (const t of RESET_TABLES) console.log(`  ${t.padEnd(28)} ${resetCounts[t]}`);
+  if (missingReset.length > 0 || missingPreserved.length > 0) {
+    console.log(`\nTables not present yet (pending migrations; counted as 0): ${[...missingReset, ...missingPreserved].join(', ')}`);
+  }
   console.log(`\nPayments before: count=${financial.paymentCount} totalAmount=${financial.paymentTotal} byStatus=${JSON.stringify(financial.statusBreakdown)}`);
   console.log(`Identity before: users=${identity.users} admins=${identity.admins} bcryptHashes=${identity.bcryptHashes} digest=${identity.identityDigest}`);
   console.log('User fields to reset: points, badges, grade, progress, courseType, streak, lastActiveAt, certificate dates, referral/referralBy/referredBy, reset/verification tokens, isVerified, avatar/bio/father/college/branch profiles, emailNotificationsEnabled. Preserved: id, email, password, name, role, createdAt.');

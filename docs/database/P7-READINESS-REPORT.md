@@ -61,7 +61,7 @@
 |---|---|---|
 | G2 | **Read-only production audit** — **DONE 2026-12-22** (`docs/database/P7-PROD-READONLY-AUDIT.md`) | completed |
 | P7-002 prod | ~~Production DB backup + restore test on throwaway instance~~ **DONE 2026-12-22** (backup + off-server copy + restore verified on isolated throwaway container) | completed |
-| G3 | **Execute reset/archive** on production (`reset_legacy_entitlements --apply …`) after review of prod dry-run counts + verified backup | P7-003 execution |
+| G3 | **Execute reset/archive** on production (`reset_legacy_entitlements --apply …`) after review of prod dry-run counts + verified backup — **prod dry-run DONE 2026-12-22 (read-only):** Cert 40, Internship 1, TopicProgress 77, ModuleProgress 229, CourseProgress 41, PracticeAttempt 1, QuizResult 519, Payment 14 / ₹7,988, Coupon 2, Enrollment 14; identity 70 users / 1 ADMIN / digest `e8e8a027…`; apply still needs migrations + explicit approval | P7-003 execution |
 | G4 | **Production deploy** (push code to `master` first, then `scripts/deploy.sh` backup→rsync→build→up; container runs migrations) — admin credentials decision resolved 2026-12-22; SMTP configured | P7-005 |
 | G6 | **SMTP config** — **DONE 2026-12-22** (Gmail SMTP `smtp.gmail.com:465`, sender `edunexuspro@gmail.com`, prod test mail `250 OK`) | completed |
 
