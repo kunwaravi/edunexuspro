@@ -2,6 +2,15 @@
 
 Format: newest first. Every implementation phase/commit should add an entry with evidence references.
 
+## [2026-12-22] — SD-015 fix deployed to production + fresh pre-reset backup/restore + dry-run
+
+### Performed
+- `scripts/deploy.sh` deployed SD-015 fix: backend/frontend rebuilt, containers healthy, **34 migrations applied (0 failed)**; `LegacyCertificateRecord` table present (`legacy=0`, live `CertificateRecord=40`); legacy public verify `200 verified:true`; canonical admin login `200`; `/api/certificate/admin/all` `200` with 40 records; `/health` 200 CONNECTED.
+- Fresh pre-reset production backup: `/root/edunexuspro-backups/nexus_pre_reset_20261222_035651.dump` (custom format, `chmod 600`, SHA-256 `4751d9c21138a8f0…`) + off-server copy `/home/abhi/edunexus-backups/nexus_pre_reset_20261222_035651.dump` (checksum matched).
+- Restore-tested on isolated throwaway `postgres:15-alpine` (`--network none`, `--rm`): `RESTORE_OK`; users 70, admins 1, digest `e8e8a027e24f769d89bd303d5b83d408`, certificates 40, legacy_certs 0, payments 14:₹7,988, migrations 34:0 failed, CourseProgress 41, QuizResult 519. Throwaway removed.
+- Fresh post-deploy production dry-run (`--dry-run`, read-only): `SD-015 legacy verification registry: ready`; counts unchanged (CertificateRecord 40, Internship 1, TopicProgress 77, ModuleProgress 229, CourseProgress 41, PracticeAttempt 1, QuizResult 519, Payment 14 / ₹7,988 VERIFIED, Coupon 2, Enrollment 14); identity 70 users / 1 ADMIN / digest `e8e8a027…`; no writes.
+- G3 `--apply` NOT run — explicit owner approval still required.
+
 ## [2026-12-22] — SD-015 legacy certificate verification preservation fix (pre-G3)
 
 ### Added / Changed
