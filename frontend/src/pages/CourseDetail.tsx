@@ -8,7 +8,7 @@ import {
   Lock, Play, Clipboard, Send,
   CheckCircle2, Zap, Eye, Code2, Briefcase, FileText,
   MessageSquare, Cpu, ExternalLink, ChevronRight, Users,
-  Award, Clock, Signal, IndianRupee, BookOpen, Check
+  Award, Clock, Signal, BookOpen, Check
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -133,11 +133,11 @@ const highlightCodeLine = (line: string, lineKey: string): ReactNode => {
   CODE_TOKEN_RE.lastIndex = 0;
   while ((m = CODE_TOKEN_RE.exec(line)) !== null) {
     if (m.index > last) {
-      parts.push(<span key={`${lineKey}-${last}`} className="text-slate-300">{line.slice(last, m.index)}</span>);
+      parts.push(<span key={`${lineKey}-${last}`} className="text-nx-text">{line.slice(last, m.index)}</span>);
     }
     const tok = m[0];
-    let cls = 'text-slate-300';
-    if (m[1]) cls = 'text-slate-500 italic';            // comment
+    let cls = 'text-nx-text';
+    if (m[1]) cls = 'text-nx-text0 italic';            // comment
     else if (m[2]) cls = 'text-amber-300';              // string literal
     else if (m[3]) cls = 'text-purple-300';             // number / hex literal
     else if (CODE_KEYWORDS.has(tok)) cls = 'text-cyan-400';
@@ -147,7 +147,7 @@ const highlightCodeLine = (line: string, lineKey: string): ReactNode => {
     last = m.index + tok.length;
   }
   if (last < line.length) {
-    parts.push(<span key={`${lineKey}-end`} className="text-slate-300">{line.slice(last)}</span>);
+    parts.push(<span key={`${lineKey}-end`} className="text-nx-text">{line.slice(last)}</span>);
   }
   return parts.length > 0 ? <>{parts}</> : <>{line}</>;
 };
@@ -272,7 +272,10 @@ const CourseDetail = () => {
   const [submissions, setSubmissions] = useState<any[]>([]);
   const [loadingSubmissions, setLoadingSubmissions] = useState(false);
   const [submittingWeek, setSubmittingWeek] = useState<number | null>(null);
-  const [submittingFileName, setSubmittingFileName] = useState('');
+  const [submittingFile, setSubmittingFile] = useState<File | null>(null);
+  const [submittingNote, setSubmittingNote] = useState('');
+  const [assignmentBriefs, setAssignmentBriefs] = useState<Record<number, any>>({});
+  const [projectBrief, setProjectBrief] = useState<any>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Doubts State
@@ -298,7 +301,7 @@ const CourseDetail = () => {
   const [projectFormError, setProjectFormError] = useState<string | null>(null);
 
   const fetchSubmissions = useCallback(async () => {
-    if (!courseKey) return;
+    if (!courseKey || !user) { setSubmissions([]); setLoadingSubmissions(false); return; }
     setLoadingSubmissions(true);
     try {
       const res = await api.get(`/assignments/status/${courseKey}`);
@@ -308,7 +311,7 @@ const CourseDetail = () => {
     } finally {
       setLoadingSubmissions(false);
     }
-  }, [courseKey]);
+  }, [courseKey, user]);
 
   useEffect(() => {
     if (id) {
@@ -317,14 +320,14 @@ const CourseDetail = () => {
   }, [id, fetchSubmissions]);
 
   const fetchProjectStatus = useCallback(async () => {
-    if (!courseKey) return;
+    if (!courseKey || !user) { setProjectStatus(null); return; }
     try {
       const res = await api.get(`/projects/status/${courseKey}`);
       setProjectStatus(res.data.submission || null);
     } catch (err) {
       console.error('Failed to load project status:', err);
     }
-  }, [courseKey]);
+  }, [courseKey, user]);
 
   // D3: challenge completion counts drive the sidebar "Challenges" entry.
   // `GET /challenges/counts` → { [courseId]: { total, completed } }.
@@ -332,7 +335,7 @@ const CourseDetail = () => {
   const [challengeCompleted, setChallengeCompleted] = useState(0);
   useEffect(() => {
     let cancelled = false;
-    if (!courseKey) return;
+    if (!courseKey || !user) { setChallengeTotal(0); setChallengeCompleted(0); return; }
     api
       .get('/challenges/counts')
       .then((res) => {
@@ -351,11 +354,28 @@ const CourseDetail = () => {
     return () => {
       cancelled = true;
     };
-  }, [courseKey]);
+  }, [courseKey, user]);
 
   useEffect(() => {
     if (id) fetchProjectStatus();
   }, [id, fetchProjectStatus]);
+
+  // P4-002: fetch assignment/project briefs for the deliverables tab
+  useEffect(() => {
+    let cancelled = false;
+    if (!courseKey || !user || activeTab !== 'project') return;
+    Promise.all([
+      api.get(`/assignments/briefs/${encodeURIComponent(courseKey)}`).catch(() => ({ data: { briefs: [] } })),
+      api.get(`/projects/brief/${encodeURIComponent(courseKey)}`).catch(() => ({ data: { brief: null } })),
+    ]).then(([aRes, pRes]) => {
+      if (cancelled) return;
+      const map: Record<number, any> = {};
+      (aRes.data?.briefs || []).forEach((b: any) => { map[b.weekNumber] = b; });
+      setAssignmentBriefs(map);
+      setProjectBrief(pRes.data?.brief || null);
+    });
+    return () => { cancelled = true; };
+  }, [courseKey, user, activeTab]);
 
   // M-048 / BE-29: first FE caller of the (already-live) POST /projects/submit
   // route. Body keys match validateBody exactly. An APPROVED row must never be
@@ -402,7 +422,7 @@ const CourseDetail = () => {
   };
 
   const fetchDoubts = useCallback(async () => {
-    if (!courseKey) return;
+    if (!courseKey || !user) { setDoubtsList([]); setLoadingDoubts(false); return; }
     setLoadingDoubts(true);
     try {
       const res = await api.get(`/forum?courseId=${courseKey}`);
@@ -412,10 +432,11 @@ const CourseDetail = () => {
     } finally {
       setLoadingDoubts(false);
     }
-  }, [courseKey]);
+  }, [courseKey, user]);
 
   const handlePostDoubt = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) { navigate('/login'); return; }
     if (!newDoubtText.trim() || !courseKey) return;
     try {
       const res = await api.post('/forum', {
@@ -433,6 +454,7 @@ const CourseDetail = () => {
   };
 
   const handlePostComment = async (postId: number) => {
+    if (!user) { navigate('/login'); return; }
     if (!newCommentText.trim()) return;
     try {
       const res = await api.post(`/forum/${postId}/comment`, {
@@ -462,22 +484,28 @@ const CourseDetail = () => {
   }, [id, isDoubtOpen, fetchDoubts]);
 
   const handleUploadAssignment = async (weekNum: number) => {
-    if (!submittingFileName.trim()) {
-      addToast('Please enter a valid file name.', 'error');
+    if (!submittingFile) {
+      addToast('Please choose a file to upload.', 'error');
       return;
     }
     setIsSubmitting(true);
     try {
+      const form = new FormData();
+      form.append('file', submittingFile);
+      const uploadRes = await api.post('/uploads', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
       const res = await api.post('/assignments/submit', {
         courseId: courseKey,
         weekNumber: weekNum,
-        fileName: submittingFileName,
-        fileUrl: `/uploads/mock_${submittingFileName}`
+        uploadId: uploadRes.data.id,
+        note: submittingNote.trim() || undefined,
       });
       if (res.data.success) {
         addToast(`Week ${weekNum} assignment submitted successfully!`, 'success');
         setSubmittingWeek(null);
-        setSubmittingFileName('');
+        setSubmittingFile(null);
+        setSubmittingNote('');
         fetchSubmissions();
       }
     } catch (err: any) {
@@ -647,8 +675,9 @@ const CourseDetail = () => {
   if (loadingSyllabus) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4">
+        <h1 className="sr-only">{courseTitle}</h1>
         <Spinner size="lg" />
-        <p className="text-slate-400 text-sm font-semibold">Decrypting curriculum syllabus registry...</p>
+        <p className="text-nx-text-muted text-sm font-semibold">Loading course curriculum…</p>
       </div>
     );
   }
@@ -695,7 +724,7 @@ const CourseDetail = () => {
       {/* Course hero gradient card (#79, showcase §03) — TASK 6: the course's
           own banner is layered in as a subtle backdrop when the API provides one. */}
       {viewState === 'course-home' && (
-        <div className="rounded-2xl border border-slate-800 bg-gradient-to-br from-[#0F1629] to-[#101D33] p-6 flex flex-col md:flex-row justify-between gap-4 relative overflow-hidden">
+        <div className="rounded-nx-panel border border-nx-border bg-nx-surface p-6 flex flex-col md:flex-row justify-between gap-4 relative overflow-hidden">
           {resolveCourseBanner(course?.banner) && (
             <>
               <img
@@ -704,14 +733,14 @@ const CourseDetail = () => {
                 loading="lazy"
                 className="absolute inset-0 w-full h-full object-cover opacity-25 pointer-events-none"
               />
-              <div className="absolute inset-0 bg-gradient-to-r from-[#0F1629] via-[#0F1629]/90 to-[#101D33]/40 pointer-events-none" />
+              <div className="absolute inset-0 bg-nx-surface/85 pointer-events-none" />
             </>
           )}
           <div className="absolute top-0 right-0 w-64 h-64 bg-cyan-500/5 rounded-full blur-3xl pointer-events-none" />
           <div className="relative">
-            <span className="text-[12px] font-black uppercase tracking-widest text-cyan-400">{id} · Training Track</span>
-            <h2 className="text-2xl font-black text-white mt-1">{courseTitle}</h2>
-            <p className="text-slate-400 text-sm mt-1 max-w-md leading-relaxed">{courseDescription}</p>
+            <span className="text-[12px] font-bold text-cyan-400">{id} · Training Track</span>
+            <h2 className="text-2xl font-extrabold text-nx-text mt-1">{courseTitle}</h2>
+            <p className="text-nx-text-muted text-sm mt-1 max-w-md leading-relaxed">{courseDescription}</p>
             <div className="flex flex-wrap gap-2 mt-4">
               <span className="px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[12px] font-bold">
                 {currentWeek} module{currentWeek === 1 ? '' : 's'} passed
@@ -723,9 +752,9 @@ const CourseDetail = () => {
           </div>
           <div className="relative flex flex-col items-center justify-center gap-1 shrink-0">
             <svg className="w-20 h-20" viewBox="0 0 80 80">
-              <circle cx="40" cy="40" r="34" fill="none" stroke="#1E293B" strokeWidth="6" />
+              <circle cx="40" cy="40" r="34" fill="none" className="text-nx-border" stroke="currentColor" strokeWidth="6" />
               <circle
-                cx="40" cy="40" r="34" fill="none" stroke="#22D3EE" strokeWidth="6"
+                cx="40" cy="40" r="34" fill="none" className="text-nx-signal" stroke="currentColor" strokeWidth="6"
                 strokeDasharray="214"
                 strokeDashoffset={214 * (1 - completedPercentage / 100)}
                 strokeLinecap="round"
@@ -740,7 +769,7 @@ const CourseDetail = () => {
       {/* Main Split-Screen Layout */}
       <div className="flex flex-col md:flex-row gap-6 items-start">
 
-        <div className={`w-full md:w-1/4 lg:w-1/3 shrink-0 ${mobileView === 'content' ? 'hidden md:block' : 'block'}`}>
+        <div className={`w-full md:w-1/3 lg:w-1/4 xl:w-1/3 shrink-0 ${mobileView === 'content' ? 'hidden md:block' : 'block'}`}>
           <SyllabusManager
             weeks={weeks}
             activeWeekIndex={activeWeekIndex}
@@ -764,80 +793,78 @@ const CourseDetail = () => {
         </div>
 
         {/* Right Column: Dynamic E-Learning Viewer Console */}
-        <div className={`flex-1 min-w-0 w-full bg-slate-900/30 border border-slate-800 rounded-2xl p-4 sm:p-6 lg:p-8 space-y-6 overflow-hidden ${mobileView === 'chapters' ? 'hidden md:block' : 'block'}`}>
+        <div className={`flex-1 min-w-0 w-full bg-nx-surface border border-nx-border rounded-2xl p-4 sm:p-6 lg:p-8 space-y-6 overflow-hidden ${mobileView === 'chapters' ? 'hidden md:block' : 'block'}`}>
           
           {viewState === 'course-home' ? (
             <div className="space-y-6 text-left animate-fade-in">
               <div className="space-y-2">
-                <span className="text-[12px] font-black uppercase tracking-wider text-blue-400 px-2.5 py-1 bg-blue-500/10 border border-blue-500/20 rounded">
+                <span className="text-[12px] font-semibold text-blue-400 px-2.5 py-1 bg-blue-500/10 border border-blue-500/20 rounded">
                   Course Overview
                 </span>
-                <h2 className="text-2xl font-black text-white">{courseTitle}</h2>
-                <p className="text-sm text-slate-400 leading-relaxed">
+                <h2 className="text-2xl font-extrabold text-nx-text">{courseTitle}</h2>
+                <p className="text-sm text-nx-text-muted leading-relaxed">
                   {courseDescription}
                 </p>
               </div>
 
               {/* Course Meta Info Cards — real catalog data (single source: /api/courses) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="p-4 bg-slate-950/60 border border-slate-850 rounded-xl">
+                <div className="p-4 bg-nx-raised border border-nx-border rounded-xl">
                   <Clock size={14} className="text-blue-400" />
-                  <span className="block text-[12px] font-black uppercase tracking-wider text-slate-500 mt-1.5">Duration</span>
-                  <p className="text-xs font-bold text-slate-200 mt-0.5">{course?.duration || `${weeks.length} Modules`}</p>
+                  <span className="block text-[12px] font-semibold text-nx-text0 mt-1.5">Duration</span>
+                  <p className="text-xs font-bold text-nx-text mt-0.5">{course?.duration || `${weeks.length} Modules`}</p>
                 </div>
-                <div className="p-4 bg-slate-950/60 border border-slate-850 rounded-xl">
+                <div className="p-4 bg-nx-raised border border-nx-border rounded-xl">
                   <BookOpen size={14} className="text-blue-400" />
-                  <span className="block text-[12px] font-black uppercase tracking-wider text-slate-500 mt-1.5">Chapters</span>
-                  <p className="text-xs font-bold text-slate-200 mt-0.5">{weeks.length} Interactive Modules</p>
+                  <span className="block text-[12px] font-semibold text-nx-text0 mt-1.5">Chapters</span>
+                  <p className="text-xs font-bold text-nx-text mt-0.5">{weeks.length} Interactive Modules</p>
                 </div>
-                <div className="p-4 bg-slate-950/60 border border-slate-850 rounded-xl">
+                <div className="p-4 bg-nx-raised border border-nx-border rounded-xl">
                   <Signal size={14} className="text-blue-400" />
-                  <span className="block text-[12px] font-black uppercase tracking-wider text-slate-500 mt-1.5">Skill Level</span>
-                  <p className="text-xs font-bold text-slate-200 mt-0.5">{course?.difficulty || 'All Levels'}</p>
+                  <span className="block text-[12px] font-semibold text-nx-text0 mt-1.5">Skill Level</span>
+                  <p className="text-xs font-bold text-nx-text mt-0.5">{course?.difficulty || 'All Levels'}</p>
                 </div>
-                <div className="p-4 bg-slate-950/60 border border-slate-850 rounded-xl">
+                <div className="p-4 bg-nx-raised border border-nx-border rounded-xl">
                   <Award size={14} className="text-blue-400" />
-                  <span className="block text-[12px] font-black uppercase tracking-wider text-slate-500 mt-1.5">Certificate</span>
-                  <p className="text-xs font-bold text-slate-200 mt-0.5">{course?.certificateAvailable ? 'Verifiable on Completion' : 'Training Completion'}</p>
+                  <span className="block text-[12px] font-semibold text-nx-text0 mt-1.5">Certificate</span>
+                  <p className="text-xs font-bold text-nx-text mt-0.5">{course?.certificateAvailable ? 'Verifiable on Completion' : 'Training Completion'}</p>
                 </div>
               </div>
 
-              {/* Enroll CTA + price — reuses the existing protected /pay flow (Task 4 access control unchanged) */}
-              <div className="flex flex-col sm:flex-row sm:items-center gap-4 p-5 rounded-2xl border border-slate-800 bg-slate-950/40">
+              {/* Free learning CTA — all lessons/quizzes/challenges are free; payment is only for certificate issuance after assessments. */}
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4 p-5 rounded-2xl border border-nx-border bg-nx-raised">
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {course?.price ? (
-                      <>
-                        <IndianRupee size={16} className="text-cyan-400" />
-                        <span className="text-xl font-black text-white">{course.price}</span>
-                        <span className="text-[12px] text-slate-500 font-bold uppercase tracking-wider">one-time · verifiable credential</span>
-                      </>
-                    ) : (
-                      <span className="text-sm font-black text-emerald-400 uppercase tracking-widest">Free Track</span>
-                    )}
-                  </div>
-                  {course?.certificateAvailable && (
-                    <p className="text-[12px] text-slate-500 mt-1">Secure, QR-verifiable certificate awarded after completion.</p>
-                  )}
+                  <span className="text-sm font-black text-emerald-400 uppercase tracking-widest">Free to Learn</span>
+                  <p className="text-[12px] text-nx-text-muted mt-1">
+                    All modules, lessons, quizzes and practice are free. Earn your verifiable certificate after completing the assessments.
+                  </p>
                 </div>
-                {!checkingPayment && isPaid ? (
-                  <button
+                {!checkingPayment && isPaid && (
+                  <button type="button"
                     onClick={() => navigate(`/certificate?courseId=${encodeURIComponent(courseKey || '')}`)}
-                    className="px-6 py-3 bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-700 hover:to-cyan-600 text-white font-extrabold text-xs uppercase tracking-widest rounded-xl transition shadow active:scale-95 cursor-pointer whitespace-nowrap"
+                    className="px-6 py-3 border border-emerald-500/50 text-emerald-300 hover:bg-emerald-500/10 font-extrabold text-xs uppercase tracking-widest rounded-xl transition cursor-pointer whitespace-nowrap"
                   >
                     View Certificate
                   </button>
-                ) : (
-                  <button
-                    onClick={() => navigate(`/pay/${encodeURIComponent(courseKey || '')}`)}
-                    className="px-6 py-3 bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-700 hover:to-cyan-600 text-white font-extrabold text-xs uppercase tracking-widest rounded-xl transition shadow active:scale-95 cursor-pointer whitespace-nowrap"
-                  >
-                    {course?.price ? `Enroll Now · ₹${course.price}` : 'Enroll Now'}
-                  </button>
                 )}
-                <button
+                <button type="button"
+                  onClick={() => {
+                    if (!user) { navigate('/login'); return; }
+                    scrollToId('curriculum-timeline', { block: 'start' });
+                  }}
+                  className="px-6 py-3 bg-nx-accent hover:bg-nx-accent-strong text-nx-on-accent font-bold text-sm rounded-nx-control transition-colors shadow active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                >
+                  Start Learning
+                </button>
+                <button type="button"
+                  onClick={() => navigate(`/course/${encodeURIComponent(courseKey || '')}/final-exam`)}
+                  className="px-6 py-3 border border-nx-success/40 hover:border-nx-success text-nx-success font-bold text-xs rounded-nx-control transition cursor-pointer whitespace-nowrap"
+                >
+                  Final Exam
+                </button>
+                <button type="button"
                   onClick={() => scrollToId('curriculum-timeline', { block: 'start' })}
-                  className="px-6 py-3 border border-slate-700 hover:border-cyan-500/60 text-slate-200 hover:text-white font-extrabold text-xs uppercase tracking-widest rounded-xl transition cursor-pointer whitespace-nowrap"
+                  className="px-6 py-3 border border-nx-border hover:border-cyan-500/60 text-nx-text hover:text-nx-text font-extrabold text-xs uppercase tracking-widest rounded-xl transition cursor-pointer whitespace-nowrap"
                 >
                   View Curriculum
                 </button>
@@ -846,14 +873,14 @@ const CourseDetail = () => {
               {/* What You'll Learn — real learningOutcomes from the DB */}
               {course?.learningOutcomes?.length > 0 && (
                 <div className="space-y-3">
-                  <h3 className="text-sm font-bold text-slate-200 uppercase tracking-widest flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-nx-text tracking-tight flex items-center gap-2">
                     <Check size={16} className="text-emerald-400" /> What You'll Learn
                   </h3>
                   <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {course.learningOutcomes.map((item: string, i: number) => (
-                      <li key={i} className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-950/40 border border-slate-850">
+                      <li key={i} className="flex items-start gap-2.5 p-3 rounded-xl bg-nx-raised border border-nx-border">
                         <Check size={14} className="text-emerald-400 shrink-0 mt-0.5" />
-                        <span className="text-xs text-slate-300 leading-relaxed">{item}</span>
+                        <span className="text-xs text-nx-text leading-relaxed">{item}</span>
                       </li>
                     ))}
                   </ul>
@@ -863,14 +890,14 @@ const CourseDetail = () => {
               {/* Who This Is For — real targetAudience from the DB */}
               {course?.targetAudience?.length > 0 && (
                 <div className="space-y-3">
-                  <h3 className="text-sm font-bold text-slate-200 uppercase tracking-widest flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-nx-text tracking-tight flex items-center gap-2">
                     <Users size={16} className="text-cyan-400" /> Who This Is For
                   </h3>
                   <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {course.targetAudience.map((item: string, i: number) => (
-                      <li key={i} className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-950/40 border border-slate-850">
+                      <li key={i} className="flex items-start gap-2.5 p-3 rounded-xl bg-nx-raised border border-nx-border">
                         <Users size={14} className="text-cyan-400 shrink-0 mt-0.5" />
-                        <span className="text-xs text-slate-300 leading-relaxed">{item}</span>
+                        <span className="text-xs text-nx-text leading-relaxed">{item}</span>
                       </li>
                     ))}
                   </ul>
@@ -879,23 +906,23 @@ const CourseDetail = () => {
 
               {/* Requirements — real prerequisites from the DB (was hardcoded "Basic Logic Foundations") */}
               <div className="space-y-3">
-                <h3 className="text-sm font-bold text-slate-200 uppercase tracking-widest flex items-center gap-2">
+                <h3 className="text-sm font-bold text-nx-text tracking-tight flex items-center gap-2">
                   <Clipboard size={16} className="text-blue-400" /> Requirements
                 </h3>
                 {course?.prerequisites?.length > 0 ? (
                   <ul className="flex flex-wrap gap-2">
                     {course.prerequisites.map((item: string, i: number) => (
-                      <li key={i} className="px-3 py-1.5 rounded-lg bg-slate-950/40 border border-slate-850 text-xs text-slate-300">{item}</li>
+                      <li key={i} className="px-3 py-1.5 rounded-lg bg-nx-raised border border-nx-border text-xs text-nx-text">{item}</li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-xs text-slate-400 leading-relaxed">No strict prerequisites — this track is designed for beginners.</p>
+                  <p className="text-xs text-nx-text-muted leading-relaxed">No strict prerequisites — this track is designed for beginners.</p>
                 )}
               </div>
 
               {/* Learning Syllabus Milestones */}
               <div id="curriculum-timeline" className="space-y-3 scroll-mt-24">
-                <h3 className="text-sm font-bold text-slate-200 uppercase tracking-widest">Syllabus Chapters Timeline</h3>
+                <h3 className="text-sm font-bold text-nx-text tracking-tight">Syllabus Chapters Timeline</h3>
                 <div className="space-y-2.5">
                   {weeks.map((week, index) => {
                     const isUnlocked = index <= currentWeek;
@@ -904,6 +931,7 @@ const CourseDetail = () => {
                       <div 
                         key={index}
                         onClick={() => {
+                          if (!user) { navigate('/login'); return; }
                           if (isUnlocked) {
                             setActiveWeekIndex(index);
                             setViewState('module-home');
@@ -911,30 +939,30 @@ const CourseDetail = () => {
                         }}
                         className={`p-4 rounded-xl border flex items-center justify-between transition group ${
                           isUnlocked 
-                            ? 'bg-slate-950/40 border-slate-850 hover:border-cyan-500/40 cursor-pointer' 
-                            : 'bg-slate-950/10 border-slate-900/50 opacity-40 cursor-not-allowed'
+                            ? 'bg-nx-raised border-nx-border hover:border-cyan-500/40 cursor-pointer' 
+                            : 'bg-nx-raised border-nx-border/50 opacity-40 cursor-not-allowed'
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-[12px] font-black uppercase shrink-0 ${
+                          <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-[12px] font-semibold shrink-0 ${
                             isCompleted
                               ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
                               : isUnlocked
                                 ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20'
-                                : 'bg-slate-800 text-slate-500'
+                                : 'bg-nx-raised text-nx-text0'
                           }`}>
                             W{week.week}
                           </span>
                           <div className="min-w-0">
-                            <h4 className="text-xs font-bold text-slate-200 group-hover:text-white transition break-words">{week.title}</h4>
-                            <p className="text-[12px] text-slate-550">Chapter {week.week} Curriculum module.</p>
+                            <h4 className="text-xs font-bold text-nx-text group-hover:text-nx-text transition break-words">{week.title}</h4>
+                            <p className="text-[12px] text-nx-text-subtle">Chapter {week.week} Curriculum module.</p>
                           </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-[12px] font-black uppercase tracking-widest text-slate-500">
+                          <span className="text-[12px] font-bold text-nx-text0">
                             {isCompleted ? 'Completed' : isUnlocked ? 'Start Chapter' : 'Locked'}
                           </span>
-                          <ChevronRight size={12} className="text-slate-600 group-hover:text-white transition" />
+                          <ChevronRight size={12} className="text-nx-text-subtle group-hover:text-nx-text transition" />
                         </div>
                       </div>
                     );
@@ -943,13 +971,14 @@ const CourseDetail = () => {
               </div>
 
               {/* Start/Continue CTA Button */}
-              <button
+              <button type="button"
                 onClick={() => {
+                  if (!user) { navigate('/login'); return; }
                   const continueIdx = Math.min(currentWeek, weeks.length - 1);
                   setActiveWeekIndex(continueIdx);
                   setViewState('module-home');
                 }}
-                className="w-full py-3.5 bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-700 hover:to-cyan-600 text-white font-extrabold text-sm uppercase tracking-widest rounded-xl transition shadow active:scale-95 cursor-pointer"
+                className="w-full py-3.5 bg-nx-accent hover:bg-nx-accent-strong text-nx-on-accent font-bold text-sm rounded-nx-control transition-colors shadow active:scale-[0.98] cursor-pointer"
               >
                 {currentWeek > 0 ? 'Continue Curriculum' : 'Start Curriculum'}
               </button>
@@ -958,17 +987,17 @@ const CourseDetail = () => {
             <>
               {/* Tab Navigation */}
               <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)}>
-                <TabsList className="flex gap-4 border-b border-slate-800 pb-1">
-                  <TabsTrigger value="material" className={`pb-3 px-2 text-xs font-black uppercase tracking-widest transition-all relative ${
-                    activeTab === 'material' ? 'text-blue-400' : 'text-slate-500 hover:text-slate-300'
+                <TabsList className="flex gap-4 border-b border-nx-border pb-1">
+                  <TabsTrigger value="material" className={`pb-3 px-2 text-xs font-bold transition-all relative ${
+                    activeTab === 'material' ? 'text-blue-400' : 'text-nx-text0 hover:text-nx-text'
                   }`}>
                     <div className="flex items-center gap-2">
                       <FileText size={14} /> Study Material
                     </div>
                     {activeTab === 'material' && <motion.div layoutId="tab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-500" />}
                   </TabsTrigger>
-                  <TabsTrigger value="project" className={`pb-3 px-2 text-xs font-black uppercase tracking-widest transition-all relative ${
-                    activeTab === 'project' ? 'text-purple-400' : 'text-slate-500 hover:text-slate-300'
+                  <TabsTrigger value="project" className={`pb-3 px-2 text-xs font-bold transition-all relative ${
+                    activeTab === 'project' ? 'text-purple-400' : 'text-nx-text0 hover:text-nx-text'
                   }`}>
                     <div className="flex items-center gap-2">
                       <Briefcase size={14} /> Project & Assignment
@@ -980,15 +1009,15 @@ const CourseDetail = () => {
                 <TabsContent value="material">
                   {loadingDetails ? (
                     <div className="space-y-6 animate-pulse py-4">
-                      <div className="h-6 w-32 bg-slate-800 rounded"></div>
-                      <div className="h-8 w-2/3 bg-slate-800 rounded"></div>
-                      <div className="h-4 w-full bg-slate-800 rounded"></div>
-                      <div className="space-y-6 pt-10 border-t border-slate-850">
+                      <div className="h-6 w-32 bg-nx-raised rounded"></div>
+                      <div className="h-8 w-2/3 bg-nx-raised rounded"></div>
+                      <div className="h-4 w-full bg-nx-raised rounded"></div>
+                      <div className="space-y-6 pt-10 border-t border-nx-border">
                         {[1, 2].map((i) => (
                           <div key={i} className="space-y-3 pl-8 relative">
-                            <div className="absolute left-0 top-0 h-6 w-6 rounded-full bg-slate-800"></div>
-                            <div className="h-6 w-40 bg-slate-800 rounded"></div>
-                            <div className="h-4 w-full bg-slate-800 rounded"></div>
+                            <div className="absolute left-0 top-0 h-6 w-6 rounded-full bg-nx-raised"></div>
+                            <div className="h-6 w-40 bg-nx-raised rounded"></div>
+                            <div className="h-4 w-full bg-nx-raised rounded"></div>
                           </div>
                         ))}
                       </div>
@@ -1011,12 +1040,12 @@ const CourseDetail = () => {
                                 <span className="inline-block text-xs font-bold text-cyan-400 uppercase tracking-widest bg-cyan-500/10 border border-cyan-500/20 px-2.5 py-1 rounded">
                                   Chapter {selectedWeek?.week} Module Outline
                                 </span>
-                                <span className="text-[12px] font-bold text-slate-400 bg-slate-900 border border-slate-800 px-2.5 py-0.5 rounded uppercase tracking-wider">
+                                <span className="text-[12px] font-bold text-nx-text-muted bg-nx-surface border border-nx-border px-2.5 py-0.5 rounded uppercase tracking-wider">
                                   ⏱ {readingTime} Min Read
                                 </span>
                               </div>
-                              <h2 className="text-2xl font-extrabold tracking-tight text-white">{selectedWeek?.title}</h2>
-                              <p className="text-slate-400 text-sm mt-1">{selectedWeek?.description}</p>
+                              <h2 className="text-2xl font-extrabold tracking-tight text-nx-text">{selectedWeek?.title}</h2>
+                              <p className="text-nx-text-muted text-sm mt-1">{selectedWeek?.description}</p>
                             </div>
                           </div>
 
@@ -1026,18 +1055,17 @@ const CourseDetail = () => {
                             <div className="p-5 rounded-2xl border border-yellow-500/30 bg-yellow-500/5 space-y-3 text-left">
                               <div className="flex items-center gap-2 text-yellow-400">
                                 <Lock size={18} />
-                                <h4 className="text-xs font-black uppercase tracking-widest">Enrollment Required</h4>
+                                <h4 className="text-xs font-bold">Module Unavailable</h4>
                               </div>
-                              <p className="text-slate-300 text-xs leading-relaxed">
-                                This chapter is part of the premium curriculum. Full lessons, quizzes, and code are
-                                unlocked with an active enrollment for this course.
+                              <p className="text-nx-text text-xs leading-relaxed">
+                                We could not load this module right now. Please refresh the page or try again.
                               </p>
                             </div>
                           )}
 
                           {/* List of Topic Cards */}
                           <div className="space-y-3.5 text-left">
-                            <h3 className="text-xs font-black uppercase tracking-widest text-slate-400">Curriculum Study Topics</h3>
+                            <h3 className="text-xs font-extrabold tracking-tight text-nx-text-muted">Curriculum Study Topics</h3>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                               {!moduleAccessDenied && activeModuleDetail?.topics?.map((topic: any, idx: number) => {
                                 const isLocked = idx > 0 && activeModuleDetail?.topics?.[idx - 1]?.quizPassed !== true;
@@ -1047,6 +1075,7 @@ const CourseDetail = () => {
                                   <div 
                                     key={idx}
                                     onClick={() => {
+                                      if (!user) { navigate('/login'); return; }
                                       if (isLocked) {
                                         addToast(`Please complete the quiz for Topic ${idx} "${activeModuleDetail.topics[idx - 1].title}" first!`, 'warning');
                                         return;
@@ -1056,39 +1085,39 @@ const CourseDetail = () => {
                                     }}
                                     className={`p-5 rounded-2xl border transition duration-300 flex flex-col justify-between h-36 shadow-inner text-left ${
                                       isLocked 
-                                        ? 'bg-slate-950/20 border-slate-900/40 opacity-50 cursor-not-allowed' 
-                                        : 'bg-slate-950/40 hover:bg-slate-950/25 border-slate-850 hover:border-cyan-500/50 cursor-pointer group'
+                                        ? 'bg-nx-raised border-nx-border/40 opacity-50 cursor-not-allowed' 
+                                        : 'bg-nx-raised hover:bg-nx-raised border-nx-border hover:border-cyan-500/50 cursor-pointer group'
                                     }`}
                                   >
                                     <div className="space-y-1.5">
                                       <div className="flex justify-between items-center">
-                                        <span className={`text-[12px] font-black uppercase tracking-wider px-2 py-0.5 rounded ${
+                                        <span className={`text-[12px] font-semibold px-2 py-0.5 rounded ${
                                           isLocked 
-                                            ? 'text-slate-500 bg-slate-900 border border-slate-800' 
+                                            ? 'text-nx-text0 bg-nx-surface border border-nx-border' 
                                             : isPassed 
                                               ? 'text-emerald-400 bg-emerald-500/10 border border-emerald-500/20' 
                                               : 'text-cyan-400 bg-cyan-500/10 border border-cyan-500/20'
                                         }`}>
                                           Topic {idx + 1}
                                         </span>
-                                        {isLocked && <Lock size={12} className="text-slate-550" />}
+                                        {isLocked && <Lock size={12} className="text-nx-text-subtle" />}
                                         {isPassed && <CheckCircle2 size={12} className="text-emerald-400" />}
                                       </div>
                                       
                                       <h4 className={`text-sm font-bold truncate transition ${
                                         isLocked 
-                                          ? 'text-slate-550' 
-                                          : 'text-white group-hover:text-cyan-400'
+                                          ? 'text-nx-text-subtle' 
+                                          : 'text-nx-text group-hover:text-cyan-400'
                                       }`}>{topic.title}</h4>
                                       
-                                      <p className="text-[12px] text-slate-500 line-clamp-2">
+                                      <p className="text-[12px] text-nx-text0 line-clamp-2">
                                         {topic.text ? topic.text.replace(/[#*`_]/g, '').slice(0, 100) : 'Learn about this core concepts in detail.'}
                                       </p>
                                     </div>
                                     
-                                    <div className="flex justify-between items-center text-[12px] font-black uppercase tracking-widest">
+                                    <div className="flex justify-between items-center text-[12px] font-bold">
                                       {isLocked ? (
-                                        <span className="text-slate-650 flex items-center gap-1">
+                                        <span className="text-nx-text-subtle flex items-center gap-1">
                                           Locked <Lock size={8} />
                                         </span>
                                       ) : isPassed ? (
@@ -1096,7 +1125,7 @@ const CourseDetail = () => {
                                           Quiz Passed ({topic.quizScore}%) <CheckCircle2 size={8} />
                                         </span>
                                       ) : (
-                                        <span className="text-slate-450 group-hover:text-white transition flex items-center gap-1">
+                                        <span className="text-nx-text-muted group-hover:text-nx-text transition flex items-center gap-1">
                                           Start Reading <ChevronRight size={10} />
                                         </span>
                                       )}
@@ -1112,9 +1141,9 @@ const CourseDetail = () => {
                             <div className="p-5 rounded-2xl border border-blue-500/25 bg-blue-500/5 space-y-3 mt-4 text-left">
                               <div className="flex items-center gap-2 text-blue-400">
                                 <Cpu size={18} className="animate-pulse" />
-                                <h4 className="text-xs font-black uppercase tracking-widest">Interactive Circuit Simulators</h4>
+                                <h4 className="text-xs font-bold">Interactive Circuit Simulators</h4>
                               </div>
-                              <p className="text-slate-400 text-xs leading-relaxed">
+                              <p className="text-nx-text-muted text-xs leading-relaxed">
                                 No hardware? You can compile, run, and test your systems applications directly on browser-based online circuit simulator boxes:
                               </p>
                               <div className="flex flex-wrap gap-3 pt-1">
@@ -1157,11 +1186,11 @@ const CourseDetail = () => {
                             <div className="p-5 rounded-2xl border border-red-500/20 bg-red-500/5 space-y-3.5 mt-6 text-left">
                               <div className="flex items-center gap-2 text-red-400">
                                 <span className="text-lg leading-none select-none">⚠️</span>
-                                <h4 className="text-xs font-black uppercase tracking-widest">Why It Fails: Common Anti-Patterns</h4>
+                                <h4 className="text-xs font-bold">Why It Fails: Common Anti-Patterns</h4>
                               </div>
                               <div className="space-y-2">
-                                <p className="text-slate-200 text-xs font-extrabold">{currentAntiPattern.title}</p>
-                                <p className="text-slate-400 text-[12px] leading-relaxed">{currentAntiPattern.explanation}</p>
+                                <p className="text-nx-text text-xs font-extrabold">{currentAntiPattern.title}</p>
+                                <p className="text-nx-text-muted text-[12px] leading-relaxed">{currentAntiPattern.explanation}</p>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
                                   <div className="p-3 bg-red-950/10 border border-red-900/30 rounded-xl font-mono text-[12px] text-red-300">
                                     <p className="text-red-400 font-extrabold uppercase text-[12px] tracking-wider mb-1">❌ Bad Anti-Pattern Code</p>
@@ -1177,25 +1206,25 @@ const CourseDetail = () => {
                           )}
 
                           {/* Concept Visualized Blueprint */}
-                          <div className="p-6 rounded-xl bg-slate-900/60 border border-slate-800 space-y-4 text-left">
+                          <div className="p-6 rounded-xl bg-nx-surface border border-nx-border space-y-4 text-left">
                             <div className="flex items-center gap-2 text-cyan-400">
                               <Zap size={18} className="animate-pulse" />
-                              <h4 className="text-xs font-black uppercase tracking-widest">Concept Visualized Blueprint</h4>
+                              <h4 className="text-xs font-bold">Concept Visualized Blueprint</h4>
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-                              <div className="space-y-2 text-slate-300 text-xs leading-relaxed">
-                                <p className="font-bold text-slate-200">Interactive Blueprint Visualization</p>
+                              <div className="space-y-2 text-nx-text text-xs leading-relaxed">
+                                <p className="font-bold text-nx-text">Interactive Blueprint Visualization</p>
                                 <p>Study this visual schematic representation of the concepts introduced this week.</p>
-                                <button 
+                                <button type="button" 
                                   onClick={() => setLightboxImage(renderWeeklyDiagram(courseKey as string, selectedWeek?.week))}
-                                  className="flex items-center gap-1.5 mt-2 px-3 py-1.5 bg-slate-800 hover:bg-slate-750 text-cyan-400 hover:text-white font-extrabold uppercase rounded text-[12px] border border-slate-700/60 transition cursor-pointer"
+                                  className="flex items-center gap-1.5 mt-2 px-3 py-1.5 bg-nx-raised hover:bg-nx-raised text-cyan-400 hover:text-nx-text font-extrabold uppercase rounded text-[12px] border border-nx-border transition cursor-pointer"
                                 >
                                   <Eye size={12} /> Click Diagram to Expand
                                 </button>
                               </div>
                               <div 
                                 onClick={() => setLightboxImage(renderWeeklyDiagram(courseKey as string, selectedWeek?.week))}
-                                className="p-4 rounded-xl border border-slate-800/80 bg-slate-950/80 hover:bg-slate-950/20 transition duration-300 cursor-pointer flex justify-center items-center group shadow-md"
+                                className="p-4 rounded-xl border border-nx-border bg-nx-bg hover:bg-nx-raised transition duration-300 cursor-pointer flex justify-center items-center group shadow-md"
                               >
                                 <div className="transform group-hover:scale-[1.02] transition duration-300 w-full max-w-[280px]">
                                   {renderWeeklyDiagram(courseKey as string, selectedWeek?.week)}
@@ -1205,47 +1234,47 @@ const CourseDetail = () => {
                           </div>
 
                           {/* Module Verification */}
-                          <div className="p-6 rounded-xl bg-slate-900/60 border border-slate-800 space-y-4 text-left">
-                            <h4 className="text-xs font-black uppercase tracking-widest text-slate-355">Module Verification</h4>
+                          <div className="p-6 rounded-xl bg-nx-surface border border-nx-border space-y-4 text-left">
+                            <h4 className="text-xs font-bold text-nx-text-muted">Module Verification</h4>
                             {activeWeekIndex < currentWeek ? (
                               <div className="flex flex-wrap items-center gap-3 text-emerald-400">
                                 <CheckCircle2 size={24} />
                                 <div>
                                   <p className="text-sm font-bold">Chapter {selectedWeek?.week} Completed!</p>
-                                  <p className="text-xs text-slate-400">You passed the quiz. Re-take it to improve your score.</p>
+                                  <p className="text-xs text-nx-text-muted">You passed the quiz. Re-take it to improve your score.</p>
                                 </div>
-                                <button 
+                                <button type="button" 
                                   onClick={() => navigate(`/quiz/${courseKey}/${selectedWeek?.week}`)}
-                                  className="ml-auto text-xs px-3 py-1.5 bg-slate-800 border border-slate-700 hover:bg-slate-700 rounded-lg text-slate-300 font-semibold transition cursor-pointer"
+                                  className="ml-auto text-xs px-3 py-1.5 bg-nx-raised border border-nx-border hover:bg-nx-raised rounded-lg text-nx-text font-semibold transition cursor-pointer"
                                 >
                                   Retry Quiz
                                 </button>
                               </div>
                             ) : activeWeekIndex === currentWeek ? (
                               <div className="space-y-4">
-                                <label className="flex items-start gap-3 cursor-pointer group text-xs text-slate-400 select-none">
+                                <label className="flex items-start gap-3 cursor-pointer group text-xs text-nx-text-muted select-none">
                                   <input 
                                     type="checkbox"
                                     checked={hasReadMaterial}
                                     onChange={(e) => setHasReadMaterial(e.target.checked)}
-                                    className="mt-0.5 w-4 h-4 text-cyan-600 rounded bg-slate-800 border-slate-700"
+                                    className="mt-0.5 w-4 h-4 text-cyan-600 rounded bg-nx-raised border-nx-border"
                                   />
-                                  <span className="group-hover:text-slate-200 transition">
+                                  <span className="group-hover:text-nx-text transition">
                                     I have read and understood all the study concepts for Chapter {selectedWeek?.week}. I am ready to attempt the quiz.
                                   </span>
                                 </label>
-                                <button 
+                                <button type="button" 
                                   disabled={!hasReadMaterial}
                                   onClick={() => navigate(`/quiz/${courseKey}/${selectedWeek?.week}`)}
-                                  className={`w-full py-3 rounded-xl font-extrabold text-sm transition flex items-center justify-center gap-2 text-white shadow-lg cursor-pointer ${
-                                    hasReadMaterial ? 'bg-gradient-to-r from-cyan-600 to-blue-600' : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                                  className={`w-full py-3 rounded-xl font-extrabold text-sm transition flex items-center justify-center gap-2 text-nx-text shadow-lg cursor-pointer ${
+                                    hasReadMaterial ? 'bg-gradient-to-r from-cyan-600 to-blue-600' : 'bg-nx-raised text-nx-text0 cursor-not-allowed'
                                   }`}
                                 >
                                   <Play size={16} /> Unlock & Start Chapter {selectedWeek?.week} Quiz
                                 </button>
                               </div>
                             ) : (
-                              <div className="flex items-center gap-3 text-slate-500 text-xs">
+                              <div className="flex items-center gap-3 text-nx-text0 text-xs">
                                 <Lock size={18} />
                                 <span>Complete Chapter {currentWeek + 1} quiz to unlock these materials.</span>
                               </div>
@@ -1272,21 +1301,50 @@ const CourseDetail = () => {
                               transition={{ duration: 0.2 }}
                               className="space-y-6 text-left"
                             >
-                              <div className="flex justify-between items-center pb-2 border-b border-slate-800/80">
-                                <span className="text-[12px] font-black uppercase tracking-widest text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 px-2.5 py-1 rounded">
+                              <div className="flex justify-between items-center pb-2 border-b border-nx-border">
+                                <span className="text-[12px] font-bold text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 px-2.5 py-1 rounded">
                                   Topic {topicIndex + 1} of {topics.length}
                                 </span>
-                                <button 
+                                <button type="button" 
                                   onClick={() => handleAskDoubt(topic.title)}
-                                  className="px-2.5 py-1 text-[12px] font-black uppercase text-amber-400 hover:text-amber-300 border border-amber-500/20 hover:border-amber-500/50 bg-amber-500/5 hover:bg-amber-500/10 rounded-lg transition-all flex items-center gap-1 cursor-pointer"
+                                  className="px-2.5 py-1 text-[12px] font-semibold text-amber-400 hover:text-amber-300 border border-amber-500/20 hover:border-amber-500/50 bg-amber-500/5 hover:bg-amber-500/10 rounded-lg transition-all flex items-center gap-1 cursor-pointer"
                                 >
                                   <MessageSquare size={11} /> Ask Doubt
                                 </button>
                               </div>
 
-                              <h2 className="text-xl font-extrabold tracking-tight text-white">{topic.title}</h2>
-                              
-                              <div className="prose prose-invert prose-sm max-w-none text-slate-350 leading-relaxed break-words [&_pre]:overflow-x-auto [&_pre]:max-w-full [&_pre]:whitespace-pre [&_table]:block [&_table]:overflow-x-auto [&_table]:whitespace-nowrap">
+                              <h2 className="text-xl font-extrabold tracking-tight text-nx-text">{topic.title}</h2>
+
+                              {topic.kind === 'workshop' && (
+                                <div className="p-4 rounded-2xl border border-cyan-500/30 bg-cyan-500/5 flex flex-wrap items-center justify-between gap-3">
+                                  <div>
+                                    <p className="text-xs font-bold text-cyan-300">Guided Workshop</p>
+                                    <p className="text-xs text-nx-text-muted mt-1">Build step by step with verified checks after every step.</p>
+                                  </div>
+                                  <button type="button"
+                                    onClick={() => navigate(`/workshops/${topic.id}`)}
+                                    className="px-5 py-2.5 rounded-xl bg-nx-accent hover:bg-nx-accent-strong text-nx-on-accent text-xs font-bold"
+                                  >
+                                    Open Workshop
+                                  </button>
+                                </div>
+                              )}
+                              {topic.kind === 'lab' && (
+                                <div className="p-4 rounded-2xl border border-purple-500/30 bg-purple-500/5 flex flex-wrap items-center justify-between gap-3">
+                                  <div>
+                                    <p className="text-xs font-bold text-purple-300">Hands-on Lab</p>
+                                    <p className="text-xs text-nx-text-muted mt-1">Open-ended build task with user stories and automated tests.</p>
+                                  </div>
+                                  <button type="button"
+                                    onClick={() => navigate(`/labs/${topic.id}`)}
+                                    className="px-5 py-2.5 rounded-xl bg-purple-500 hover:bg-purple-400 text-nx-text text-xs font-bold"
+                                  >
+                                    Open Lab
+                                  </button>
+                                </div>
+                              )}
+
+                              <div className="prose prose-invert prose-sm max-w-none text-nx-text-muted leading-relaxed break-words [&_pre]:overflow-x-auto [&_pre]:max-w-full [&_pre]:whitespace-pre [&_table]:block [&_table]:overflow-x-auto [&_table]:whitespace-nowrap">
                                 <ReactMarkdown remarkPlugins={[remarkGfm]}>
                                   {topic.text}
                                 </ReactMarkdown>
@@ -1296,26 +1354,26 @@ const CourseDetail = () => {
                                   (M-048: moved up so the CTA is discoverable before the
                                   student scrolls past code-along + takeaway) */}
                               {(
-                                <div className="p-6 rounded-2xl border border-slate-800/80 bg-slate-950/50 shadow-2xl flex flex-col md:flex-row justify-between items-center gap-6 mt-8">
+                                <div className="p-6 rounded-2xl border border-nx-border bg-nx-raised shadow-2xl flex flex-col md:flex-row justify-between items-center gap-6 mt-8">
                                   <div className="space-y-1.5 text-left flex-grow">
                                     <div className="flex items-center gap-2">
                                       <Clipboard size={16} className={topic.quizPassed ? 'text-emerald-400' : 'text-amber-500'} />
-                                      <h4 className="text-base font-bold text-white">Topic {topicIndex + 1} Quiz</h4>
+                                      <h4 className="text-base font-bold text-nx-text">Topic {topicIndex + 1} Quiz</h4>
                                     </div>
-                                    <p className="text-xs text-slate-400 max-w-xl">
+                                    <p className="text-xs text-nx-text-muted max-w-xl">
                                       {topic.quizPassed
                                         ? `Congratulations! You passed this topic's quiz with a score of ${topic.quizScore}%. You have unlocked the next sections of the curriculum.`
                                         : `To advance to the next topic in this module, you must test your understanding and pass a 5-question quiz on this topic (score >= 60%).`}
                                     </p>
                                   </div>
-                                  <button
+                                  <button type="button"
                                     onClick={() => {
                                       navigate(`/quiz/${courseKey}/${selectedWeek?.week}/${topic.id}`);
                                     }}
-                                    className={`px-6 py-3 rounded-xl text-xs font-extrabold uppercase tracking-widest transition cursor-pointer flex items-center gap-2 whitespace-nowrap shadow-md ${
+                                    className={`px-6 py-3 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 whitespace-nowrap shadow-md ${
                                       topic.quizPassed
-                                        ? 'bg-emerald-600 hover:bg-emerald-500 text-white hover:shadow-emerald-500/10'
-                                        : 'bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-white animate-pulse'
+                                        ? 'bg-nx-accent hover:bg-nx-accent-strong text-nx-on-accent hover:shadow-emerald-500/10'
+                                        : 'bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-nx-text animate-pulse'
                                     }`}
                                   >
                                     {topic.quizPassed ? 'Retake Quiz' : 'Start Topic Quiz'} <ChevronRight size={14} />
@@ -1325,26 +1383,26 @@ const CourseDetail = () => {
 
                               {topic.code && (
                                 <div className="space-y-4">
-                                  <div className="rounded-xl overflow-hidden border border-slate-800 bg-slate-950/60 relative group/code shadow-inner p-4">
+                                  <div className="rounded-xl overflow-hidden border border-nx-border bg-nx-raised relative group/code shadow-inner p-4">
                                     {(() => {
                                       const steps = parseCodeSteps(topic.code);
                                       return (
                                         <div className="space-y-4">
                                           {/* Code Steps Tabs */}
-                                          <div className="flex flex-wrap gap-2 border-b border-slate-850 pb-2">
-                                            <span className="text-[12px] font-black text-slate-500 uppercase tracking-widest self-center mr-2">Code-Along Steps:</span>
+                                          <div className="flex flex-wrap gap-2 border-b border-nx-border pb-2">
+                                            <span className="text-[12px] font-black text-nx-text0 uppercase tracking-widest self-center mr-2">Code-Along Steps:</span>
                                             {steps.map((step, sIdx) => {
                                               const isSelected = activeCodeStep === `${topicIndex}-${sIdx}` || (!activeCodeStep && sIdx === 0);
                                               return (
-                                                <button
+                                                <button type="button"
                                                   key={sIdx}
                                                   onClick={() => {
                                                     setActiveCodeStep(`${topicIndex}-${sIdx}`);
                                                   }}
-                                                  className={`px-2.5 py-1 text-[12px] font-black uppercase rounded-lg border transition-all cursor-pointer ${
+                                                  className={`px-2.5 py-1 text-[12px] font-semibold rounded-lg border transition-all cursor-pointer ${
                                                     isSelected
                                                       ? 'bg-blue-500/10 border-blue-500/40 text-blue-400'
-                                                      : 'bg-slate-900 border-slate-800 text-slate-450 hover:text-slate-200'
+                                                      : 'bg-nx-surface border-nx-border text-nx-text-muted hover:text-nx-text'
                                                   }`}
                                                 >
                                                   Step {sIdx + 1}
@@ -1365,15 +1423,15 @@ const CourseDetail = () => {
                                               <div className="space-y-3">
                                                 <div className="relative">
                                                   <div className="absolute right-0 top-0 flex gap-2">
-                                                    <button
+                                                    <button type="button"
                                                       onClick={() => setActivePlayground(topicIndex)}
-                                                      className="p-1.5 rounded-lg bg-blue-500/20 border border-blue-500/40 text-blue-400 hover:bg-blue-500 hover:text-white transition-all text-[12px] font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+                                                      className="p-1.5 rounded-lg bg-blue-500/20 border border-blue-500/40 text-blue-400 hover:bg-blue-500 hover:text-nx-text transition-all text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer"
                                                     >
                                                       <Code2 size={12} /> Sandbox Tryout
                                                     </button>
-                                                    <button
+                                                    <button type="button"
                                                       onClick={() => handleCopyCode(topic.code, topicIndex)}
-                                                      className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-455 hover:text-white transition-all text-[12px] font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+                                                      className="p-1.5 rounded-lg bg-nx-surface border border-nx-border text-nx-text-muted hover:text-nx-text transition-all text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer"
                                                     >
                                                       <Clipboard size={12} />
                                                       {copiedText === `${topicIndex}` ? 'Copied!' : 'Copy'}
@@ -1394,7 +1452,7 @@ const CourseDetail = () => {
                                                 </div>
 
                                                 {/* Step specific Explanation / Why annotation */}
-                                                <div className="p-3 bg-blue-500/5 border border-blue-500/10 rounded-xl text-slate-300 text-[12px] leading-relaxed">
+                                                <div className="p-3 bg-blue-500/5 border border-blue-500/10 rounded-xl text-nx-text text-[12px] leading-relaxed">
                                                   <strong className="text-blue-300 uppercase tracking-widest text-[12px] block mb-1">🔍 Why this step?</strong>
                                                   {step.explanation}
                                                 </div>
@@ -1435,8 +1493,8 @@ const CourseDetail = () => {
                               )}
 
                               {/* Reader Control Row */}
-                              <div className="flex justify-between items-center pt-6 border-t border-slate-800 mt-8">
-                                <button
+                              <div className="flex justify-between items-center pt-6 border-t border-nx-border mt-8">
+                                <button type="button"
                                   onClick={() => {
                                     if (hasPrev) {
                                       setActiveTopicIndex(topicIndex - 1);
@@ -1445,12 +1503,12 @@ const CourseDetail = () => {
                                       setViewState('module-home');
                                     }
                                   }}
-                                  className="px-4 py-2 bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white font-extrabold uppercase rounded-lg text-[12px] tracking-wider transition cursor-pointer"
+                                  className="px-4 py-2 bg-nx-surface border border-nx-border hover:border-nx-border-strong text-nx-text hover:text-nx-text font-extrabold uppercase rounded-lg text-[12px] tracking-wider transition cursor-pointer"
                                 >
                                   ← {hasPrev ? 'Prev Topic' : 'Back to Outline'}
                                 </button>
                                  
-                                <button
+                                <button type="button"
                                   onClick={() => {
                                     const canMoveNext = topic.quizPassed;
                                     
@@ -1476,7 +1534,7 @@ const CourseDetail = () => {
                                   className={`px-5 py-2 font-extrabold uppercase rounded-lg text-[12px] tracking-widest transition cursor-pointer shadow-lg ${
                                     topic.quizPassed
                                       ? 'bg-cyan-600 hover:bg-cyan-500 text-white shadow-cyan-600/10'
-                                      : 'bg-slate-850 text-slate-550 border border-slate-800 cursor-not-allowed opacity-60'
+                                      : 'bg-nx-raised text-nx-text-subtle border border-nx-border cursor-not-allowed opacity-60'
                                   }`}
                                 >
                                   {hasNext
@@ -1499,45 +1557,58 @@ const CourseDetail = () => {
                     animate={{ opacity: 1 }}
                     className="py-4 space-y-8"
                   >
-                  <div className="bg-slate-900/50 border border-slate-800 rounded-2xl p-6 border-l-4 border-l-purple-500 text-left relative overflow-hidden">
+                  <div className="bg-nx-surface border border-nx-border rounded-2xl p-6 border-l-4 border-l-purple-500 text-left relative overflow-hidden">
                     <div className="absolute inset-0 bg-gradient-to-r from-purple-500/5 to-transparent pointer-events-none"></div>
-                    <h3 className="text-xl font-extrabold text-white mb-2">Industrial Project Submission</h3>
-                    <p className="text-slate-400 text-sm leading-relaxed">
+                    <h3 className="text-xl font-extrabold text-nx-text mb-2">Industrial Project Submission</h3>
+                    <p className="text-nx-text-muted text-sm leading-relaxed">
                       As part of your training, you are required to submit a practical implementation of the concepts learned. 
                       This is mandatory for generating your final certificate.
                     </p>
                     <div className="mt-6 flex flex-wrap gap-4">
-                      <div className="px-4 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs font-bold text-slate-300">
+                      <div className="px-4 py-2 bg-nx-bg border border-nx-border rounded-xl text-xs font-bold text-nx-text">
                         Status: <span className="text-amber-400 font-extrabold">{currentWeek >= weeks.length ? 'Eligible for Certificate' : 'Pending Eligibility'}</span>
                       </div>
-                      <div className="px-4 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs font-bold text-slate-300">
+                      <div className="px-4 py-2 bg-nx-bg border border-nx-border rounded-xl text-xs font-bold text-nx-text">
                         Syllabus Completed: <span className="text-purple-400 font-black">{currentWeek}/{weeks.length} Chapters</span>
                       </div>
                     </div>
                     {projectStatus?.status === 'APPROVED' && (
-                      <button onClick={openProjectPeerSolutions}
+                      <button type="button" onClick={openProjectPeerSolutions}
                         className="mt-4 flex items-center gap-1.5 px-4 py-2 bg-purple-600/10 hover:bg-purple-600/20 border border-purple-500/30 hover:border-purple-500/60 text-purple-300 font-extrabold text-[12px] uppercase tracking-widest rounded-lg transition-colors cursor-pointer">
                         <Users size={13} /> View Peer Project Solutions
                       </button>
+                    )}
+                    {projectBrief && (
+                      <div className="mt-4 p-4 rounded-xl border border-nx-border bg-nx-raised space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h4 className="text-xs font-bold text-cyan-300">Project Brief · {projectBrief.title}</h4>
+                          <span className="text-[12px] font-bold text-nx-text-muted">Max marks: {projectBrief.maxMarks}</span>
+                        </div>
+                        <p className="text-xs text-nx-text leading-relaxed whitespace-pre-wrap">{projectBrief.instructions}</p>
+                        {projectBrief.rubric && <p className="text-[12px] text-nx-text0 whitespace-pre-wrap"><span className="font-bold text-nx-text-muted">Rubric:</span> {projectBrief.rubric}</p>}
+                      </div>
                     )}
                   </div>
 
                   {/* Final Project Submission (M-048 / BE-29) — writes the
                       student's own ProjectSubmission row via POST /projects/submit */}
-                  <div className="bg-slate-900/40 border border-slate-800 rounded-2xl p-6 text-left space-y-4">
+                  <div className="bg-nx-surface border border-nx-border rounded-2xl p-6 text-left space-y-4">
                     <div className="flex items-center justify-between flex-wrap gap-3">
                       <div>
-                        <h3 className="text-sm font-black uppercase tracking-wider text-purple-400 flex items-center gap-2">
+                        <h3 className="text-sm font-extrabold tracking-wider text-purple-400 flex items-center gap-2">
                           <Briefcase size={15} /> Submit Your Final Project
                         </h3>
-                        <p className="text-[12px] text-slate-500 mt-1">
+                        <p className="text-[12px] text-nx-text0 mt-1">
                           {projectStatus
-                            ? `Current status: ${projectStatus.status}`
+                            ? `Current status: ${projectStatus.status}${projectStatus.marks != null ? ` · Marks: ${projectStatus.marks}${projectBrief ? `/${projectBrief.maxMarks}` : ''}` : ''}${projectStatus.attempts?.length ? ` · Attempts: ${projectStatus.attempts.length}` : ''}`
                             : 'No submission yet — your work will be reviewed by the admin team.'}
                         </p>
+                        {projectStatus?.feedback && (
+                          <p className="text-[12px] text-nx-text-muted mt-1 bg-nx-raised border border-nx-border rounded-lg p-2">Reviewer feedback: {projectStatus.feedback}</p>
+                        )}
                       </div>
                       {user?.role !== 'ADMIN' && currentWeek < weeks.length && (
-                        <span className="text-[12px] font-black uppercase px-2.5 py-1 rounded bg-amber-500/10 border border-amber-500/30 text-amber-400">
+                        <span className="text-[12px] font-semibold px-2.5 py-1 rounded bg-amber-500/10 border border-amber-500/30 text-amber-400">
                           {currentWeek}/{weeks.length} modules — not yet eligible
                         </span>
                       )}
@@ -1545,48 +1616,48 @@ const CourseDetail = () => {
 
                     <form onSubmit={handleSubmitProject} className="space-y-3">
                       <div>
-                        <label className="text-[12px] font-bold uppercase tracking-wider text-slate-500 block mb-1" htmlFor="proj-title">Project Title</label>
-                        <input
+                        <label className="text-[12px] font-semibold text-nx-text0 block mb-1" htmlFor="proj-title">Project Title</label>
+                        <input aria-label="e.g. Bare-metal LED Blink Driver in C"
                           id="proj-title"
                           type="text"
                           value={projectTitle}
                           onChange={(e) => setProjectTitle(e.target.value)}
                           placeholder="e.g. Bare-metal LED Blink Driver in C"
-                          className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-purple-500"
+                          className="w-full bg-nx-bg border border-nx-border rounded-lg px-3 py-2 text-xs text-nx-text placeholder:text-nx-text-subtle focus:outline-none focus:border-purple-500"
                         />
                       </div>
                       <div>
-                        <label className="text-[12px] font-bold uppercase tracking-wider text-slate-500 block mb-1" htmlFor="proj-desc">Description</label>
-                        <textarea
+                        <label className="text-[12px] font-semibold text-nx-text0 block mb-1" htmlFor="proj-desc">Description</label>
+                        <textarea aria-label="Briefly describe what you built and the concepts it demonstrates."
                           id="proj-desc"
                           rows={2}
                           value={projectDescription}
                           onChange={(e) => setProjectDescription(e.target.value)}
                           placeholder="Briefly describe what you built and the concepts it demonstrates."
-                          className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-purple-500 resize-none"
+                          className="w-full bg-nx-bg border border-nx-border rounded-lg px-3 py-2 text-xs text-nx-text placeholder:text-nx-text-subtle focus:outline-none focus:border-purple-500 resize-none"
                         />
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div>
-                          <label className="text-[12px] font-bold uppercase tracking-wider text-slate-500 block mb-1" htmlFor="proj-src">Source Code URL</label>
-                          <input
+                          <label className="text-[12px] font-semibold text-nx-text0 block mb-1" htmlFor="proj-src">Source Code URL</label>
+                          <input aria-label="https://github.com/you/project"
                             id="proj-src"
                             type="url"
                             value={projectSourceUrl}
                             onChange={(e) => setProjectSourceUrl(e.target.value)}
                             placeholder="https://github.com/you/project"
-                            className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-purple-500"
+                            className="w-full bg-nx-bg border border-nx-border rounded-lg px-3 py-2 text-xs text-nx-text placeholder:text-nx-text-subtle focus:outline-none focus:border-purple-500"
                           />
                         </div>
                         <div>
-                          <label className="text-[12px] font-bold uppercase tracking-wider text-slate-500 block mb-1" htmlFor="proj-report">Report URL</label>
-                          <input
+                          <label className="text-[12px] font-semibold text-nx-text0 block mb-1" htmlFor="proj-report">Report URL</label>
+                          <input aria-label="https://drive.google.com/..."
                             id="proj-report"
                             type="url"
                             value={projectReportUrl}
                             onChange={(e) => setProjectReportUrl(e.target.value)}
                             placeholder="https://drive.google.com/..."
-                            className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-purple-500"
+                            className="w-full bg-nx-bg border border-nx-border rounded-lg px-3 py-2 text-xs text-nx-text placeholder:text-nx-text-subtle focus:outline-none focus:border-purple-500"
                           />
                         </div>
                       </div>
@@ -1599,12 +1670,12 @@ const CourseDetail = () => {
 
                       <div className="flex items-center justify-end gap-3 pt-1">
                         {projectStatus?.status === 'APPROVED' && (
-                          <span className="text-[12px] text-slate-500 font-semibold">Re-submitting will reset your status to Pending.</span>
+                          <span className="text-[12px] text-nx-text0 font-semibold">Re-submitting will reset your status to Pending.</span>
                         )}
                         <button
                           type="submit"
                           disabled={submittingProject}
-                          className="px-6 py-2.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white font-extrabold uppercase rounded-lg text-[12px] tracking-wider transition-colors cursor-pointer inline-flex items-center gap-2"
+                          className="px-6 py-2.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-nx-text font-extrabold uppercase rounded-lg text-[12px] tracking-wider transition-colors cursor-pointer inline-flex items-center gap-2"
                         >
                           {submittingProject ? <Spinner size="sm" /> : <Send size={12} />}
                           {projectStatus ? 'Resubmit Final Project' : 'Submit Final Project'}
@@ -1619,34 +1690,54 @@ const CourseDetail = () => {
                     </div>
                   ) : (
                     <div className="space-y-6 text-left">
-                      <h4 className="text-xs font-black uppercase text-slate-400 tracking-wider">Weekly Micro-Deliverables Checklist</h4>
+                      <h4 className="text-xs font-semibold text-nx-text-muted tracking-wider">Weekly Micro-Deliverables Checklist</h4>
                       {[1, 2, 3, 4].map((weekNum) => {
                         const submission = submissions.find(s => s.weekNumber === weekNum);
                         // Unlock threshold derived from the real module count (no /5 hardcode).
                         const requiredModule = Math.ceil((weekNum / 4) * weeks.length);
                         const isUnlocked = currentWeek >= requiredModule;
                         return (
-                          <div key={weekNum} className="p-5 rounded-2xl border border-slate-800 bg-slate-900/40 space-y-4 flex flex-col md:flex-row md:items-center justify-between gap-4 transition hover:border-slate-700/80">
+                          <div key={weekNum} className="p-5 rounded-2xl border border-nx-border bg-nx-surface space-y-4 flex flex-col md:flex-row md:items-center justify-between gap-4 transition hover:border-nx-border-strong/80">
                             <div className="space-y-1.5 flex-1">
                               <div className="flex items-center gap-2">
                                 <span className="text-xs font-black text-purple-400 uppercase tracking-wide">Week {weekNum} Deliverable</span>
                                 {submission ? (
-                                  <span className={`text-[12px] font-black uppercase px-2 py-0.5 rounded border ${submission.status === 'APPROVED' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' : 'bg-amber-500/10 border-amber-500/30 text-amber-400'}`}>{submission.status}</span>
+                                  <span className={`text-[12px] font-semibold px-2 py-0.5 rounded border ${submission.status === 'APPROVED' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' : 'bg-amber-500/10 border-amber-500/30 text-amber-400'}`}>{submission.status}</span>
                                 ) : isUnlocked ? (
-                                  <span className="text-[12px] font-black uppercase bg-blue-500/10 border border-blue-500/30 text-blue-400 px-2 py-0.5 rounded">Eligible</span>
+                                  <span className="text-[12px] font-semibold bg-blue-500/10 border border-blue-500/30 text-blue-400 px-2 py-0.5 rounded">Eligible</span>
                                 ) : (
-                                  <span className="text-[12px] font-black uppercase bg-slate-800 border border-slate-700 text-slate-500 px-2 py-0.5 rounded">Locked</span>
+                                  <span className="text-[12px] font-semibold bg-nx-raised border border-nx-border text-nx-text0 px-2 py-0.5 rounded">Locked</span>
                                 )}
                               </div>
-                              <p className="text-xs font-bold text-white">Week {weekNum} Practical Task Submission</p>
-                              {submission?.feedback && <div className="p-2.5 bg-slate-950/60 border border-slate-850 rounded-xl text-[12px] text-slate-400 mt-2">{submission.feedback}</div>}
+                              <p className="text-xs font-bold text-nx-text">Week {weekNum} Practical Task Submission</p>
+                              {assignmentBriefs[weekNum] && (
+                                <div className="mt-1.5 p-3 rounded-xl border border-nx-border bg-nx-raised space-y-1">
+                                  <p className="text-[12px] font-bold text-cyan-300">{assignmentBriefs[weekNum].title} · Max {assignmentBriefs[weekNum].maxMarks} marks</p>
+                                  <p className="text-[12px] text-nx-text whitespace-pre-wrap leading-relaxed">{assignmentBriefs[weekNum].instructions}</p>
+                                </div>
+                              )}
+                              {submission?.marks != null && (
+                                <p className="text-[12px] font-bold text-emerald-400 mt-1">
+                                  Marks: {submission.marks}{assignmentBriefs[weekNum] ? `/${assignmentBriefs[weekNum].maxMarks}` : ''}
+                                </p>
+                              )}
+                              {submission?.attempts?.length > 0 && (
+                                <p className="text-[12px] text-nx-text0">Submission attempts: {submission.attempts.length}</p>
+                              )}
+                              {submission?.feedback && <div className="p-2.5 bg-nx-raised border border-nx-border rounded-xl text-[12px] text-nx-text-muted mt-2">{submission.feedback}</div>}
                             </div>
                             <div className="shrink-0 flex items-center">
                               {submission ? (
-                                <div className="text-[12px] text-slate-500 font-mono flex flex-col items-end gap-2">
+                                <div className="text-[12px] text-nx-text0 font-mono flex flex-col items-end gap-2">
                                   <span>Submitted: {new Date(submission.submittedAt).toLocaleDateString()}</span>
+                                  <button type="button"
+                                    onClick={() => { setSubmittingWeek(weekNum); setSubmittingFile(null); setSubmittingNote(''); }}
+                                    className="px-3 py-1.5 bg-purple-600/10 hover:bg-purple-600/20 border border-purple-500/30 text-purple-300 font-extrabold text-[12px] uppercase tracking-widest rounded-lg transition-colors cursor-pointer"
+                                  >
+                                    Resubmit
+                                  </button>
                                   {submission.status === 'APPROVED' && (
-                                    <button onClick={() => openPeerSolutions(weekNum)}
+                                    <button type="button" onClick={() => openPeerSolutions(weekNum)}
                                       className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-600/10 hover:bg-purple-600/20 border border-purple-500/30 hover:border-purple-500/60 text-purple-300 font-extrabold text-[12px] uppercase tracking-widest rounded-lg transition-colors cursor-pointer">
                                       <Users size={11} /> View Peer Solutions
                                     </button>
@@ -1655,15 +1746,28 @@ const CourseDetail = () => {
                               ) : isUnlocked ? (
                                 submittingWeek === weekNum ? (
                                   <div className="flex flex-col gap-2 w-full md:w-56 text-left">
-                                    <input type="text" placeholder="Enter file name (e.g. main.c)" aria-label="Assignment file name" value={submittingFileName} onChange={(e) => setSubmittingFileName(e.target.value)} className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-purple-500" />
+                                    <input
+                                      type="file"
+                                      aria-label="Assignment file"
+                                      onChange={(e) => setSubmittingFile(e.target.files?.[0] || null)}
+                                      className="bg-nx-bg border border-nx-border rounded-lg px-3 py-1.5 text-xs text-nx-text file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:bg-purple-600/20 file:text-purple-300 file:text-[12px] file:font-bold"
+                                    />
+                                    <textarea
+                                      rows={2}
+                                      aria-label="Submission note"
+                                      placeholder="Optional note for reviewer"
+                                      value={submittingNote}
+                                      onChange={(e) => setSubmittingNote(e.target.value)}
+                                      className="bg-nx-bg border border-nx-border rounded-lg px-3 py-1.5 text-xs text-nx-text placeholder:text-nx-text-subtle focus:outline-none focus:border-purple-500 resize-none"
+                                    />
                                     <div className="flex gap-2">
-                                      <button disabled={isSubmitting} onClick={() => handleUploadAssignment(weekNum)} className="flex-1 py-1.5 bg-purple-600 hover:bg-purple-500 text-white font-extrabold uppercase rounded text-[12px] tracking-wider transition-colors">Confirm</button>
+                                      <button type="button" disabled={isSubmitting} onClick={() => handleUploadAssignment(weekNum)} className="flex-1 py-1.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-nx-text font-extrabold uppercase rounded text-[12px] tracking-wider transition-colors">{isSubmitting ? 'Uploading…' : 'Upload & Submit'}</button>
                                     </div>
                                   </div>
                                 ) : (
-                                  <button onClick={() => { setSubmittingWeek(weekNum); setSubmittingFileName(''); }} className="w-full md:w-36 py-2 bg-purple-600/10 hover:bg-purple-600/20 border border-purple-500/20 hover:border-purple-500/50 text-purple-400 font-extrabold text-[12px] uppercase tracking-widest rounded-lg">Upload</button>
+                                  <button type="button" onClick={() => { setSubmittingWeek(weekNum); setSubmittingFile(null); }} className="w-full md:w-36 py-2 bg-purple-600/10 hover:bg-purple-600/20 border border-purple-500/20 hover:border-purple-500/50 text-purple-400 font-extrabold text-[12px] uppercase tracking-widest rounded-lg">Upload</button>
                                 )
-                              ) : <div className="text-[12px] text-slate-500 font-semibold uppercase"><Lock size={12} /> Locked</div>}
+                              ) : <div className="text-[12px] text-nx-text0 font-semibold uppercase"><Lock size={12} /> Locked</div>}
                             </div>
                           </div>
                         );
@@ -1676,9 +1780,9 @@ const CourseDetail = () => {
 
               {/* Bottom Navigation */}
               {activeTab === 'material' && viewState === 'module-home' && (
-                <div className="flex justify-between items-center pt-6 border-t border-slate-800/80 mt-10">
-                  <button disabled={activeWeekIndex === 0} onClick={() => { setActiveWeekIndex(activeWeekIndex - 1); }} className="px-4 py-2.5 rounded-xl border border-slate-800 hover:border-slate-700 text-[12px] font-extrabold uppercase tracking-wider disabled:opacity-30 transition cursor-pointer">← Prev Module</button>
-                  <button disabled={activeWeekIndex >= Math.min(currentWeek, weeks.length - 1)} onClick={() => { setActiveWeekIndex(activeWeekIndex + 1); }} className="px-4 py-2.5 rounded-xl border border-slate-800 hover:border-slate-700 text-[12px] font-extrabold uppercase tracking-wider disabled:opacity-30 transition cursor-pointer">Next Module →</button>
+                <div className="flex justify-between items-center pt-6 border-t border-nx-border mt-10">
+                  <button type="button" disabled={activeWeekIndex === 0} onClick={() => { setActiveWeekIndex(activeWeekIndex - 1); }} className="px-4 py-2.5 rounded-xl border border-nx-border hover:border-nx-border-strong text-[12px] font-semibold disabled:opacity-30 transition cursor-pointer">← Prev Module</button>
+                  <button type="button" disabled={activeWeekIndex >= Math.min(currentWeek, weeks.length - 1)} onClick={() => { setActiveWeekIndex(activeWeekIndex + 1); }} className="px-4 py-2.5 rounded-xl border border-nx-border hover:border-nx-border-strong text-[12px] font-semibold disabled:opacity-30 transition cursor-pointer">Next Module →</button>
                 </div>
               )}
             </>
@@ -1705,20 +1809,20 @@ const CourseDetail = () => {
         placement="right"
         backdropClassName="bg-black"
         backdropOpacity={0.6}
-        className="bg-slate-950 border-slate-850 p-6 text-left"
+        className="bg-nx-bg border-nx-border p-6 text-left"
       >
               {/* Header */}
-              <div className="flex justify-between items-center pb-4 border-b border-slate-900">
+              <div className="flex justify-between items-center pb-4 border-b border-nx-border">
                 <div>
-                  <h3 className="text-base font-black text-white uppercase tracking-wider">Ask a Doubt</h3>
-                  <p className="text-[12px] text-slate-500 font-bold uppercase truncate max-w-[280px]">
+                  <h3 className="text-base font-extrabold text-nx-text tracking-wider">Ask a Doubt</h3>
+                  <p className="text-[12px] text-nx-text0 font-semibold truncate max-w-[280px]">
                     Topic: {doubtTopicTitle}
                   </p>
                 </div>
-                <button
+                <button type="button"
                   onClick={() => setIsDoubtOpen(false)}
                   aria-label="Close doubt form"
-                  className="w-8 h-8 rounded-full bg-slate-900 border border-slate-850 text-slate-400 hover:text-white flex items-center justify-center text-sm transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-full bg-nx-surface border border-nx-border text-nx-text-muted hover:text-nx-text flex items-center justify-center text-sm transition-colors cursor-pointer"
                 >
                   ✕
                 </button>
@@ -1728,28 +1832,28 @@ const CourseDetail = () => {
               <div className="flex-1 overflow-y-auto py-4 space-y-6 pr-1">
                 {/* 1. Community Discussion Forum */}
                 <div className="space-y-4">
-                  <h4 className="text-[12px] font-black uppercase text-slate-500 tracking-widest border-b border-slate-900/60 pb-1 flex items-center gap-1.5">
+                  <h4 className="text-[12px] font-semibold text-nx-text0 tracking-widest border-b border-nx-border pb-1 flex items-center gap-1.5">
                     <MessageSquare size={12} className="text-blue-400" />
                     Community Doubts for this Track
                   </h4>
 
                   {loadingDoubts ? (
                     <div className="space-y-3 py-4 animate-pulse">
-                      <div className="h-10 bg-slate-905 rounded-lg w-full"></div>
-                      <div className="h-10 bg-slate-905 rounded-lg w-full"></div>
+                      <div className="h-10 bg-nx-bg rounded-lg w-full"></div>
+                      <div className="h-10 bg-nx-bg rounded-lg w-full"></div>
                     </div>
                   ) : doubtsList.length === 0 ? (
-                    <div className="p-5 rounded-xl border border-dashed border-slate-900 bg-slate-950/20 text-center space-y-3">
+                    <div className="p-5 rounded-xl border border-dashed border-nx-border bg-nx-raised text-center space-y-3">
                       <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400">
                         <MessageSquare size={18} />
                       </span>
                       <div className="space-y-0.5">
-                        <p className="text-xs font-bold text-slate-300">No doubts posted yet</p>
-                        <p className="text-[12px] text-slate-600">Be the first to ask — the community's here to help.</p>
+                        <p className="text-xs font-bold text-nx-text">No doubts posted yet</p>
+                        <p className="text-[12px] text-nx-text-subtle">Be the first to ask — the community's here to help.</p>
                       </div>
-                      <button
+                      <button type="button"
                         onClick={() => handleAskDoubt(course?.title || '')}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-black uppercase text-amber-400 hover:text-amber-300 border border-amber-500/20 hover:border-amber-500/50 bg-amber-500/5 hover:bg-amber-500/10 rounded-lg transition-all cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-amber-400 hover:text-amber-300 border border-amber-500/20 hover:border-amber-500/50 bg-amber-500/5 hover:bg-amber-500/10 rounded-lg transition-all cursor-pointer"
                       >
                         <MessageSquare size={11} /> Ask a Doubt
                       </button>
@@ -1761,21 +1865,21 @@ const CourseDetail = () => {
                         return (
                           <div 
                             key={doubt.id} 
-                            className={`border rounded-xl p-3.5 transition-all bg-slate-950/40 ${isExpanded ? 'border-slate-800' : 'border-slate-900 hover:border-slate-850'}`}
+                            className={`border rounded-xl p-3.5 transition-all bg-nx-raised ${isExpanded ? 'border-nx-border' : 'border-nx-border hover:border-nx-border'}`}
                           >
                             <div className="flex justify-between items-start gap-2">
                               <div>
                                 <span className="text-[12px] font-black text-blue-400 bg-blue-500/10 border border-blue-500/20 px-1.5 py-0.5 rounded uppercase tracking-wider block mb-1 w-max">
                                   {doubt.user?.name ? doubt.user.name.split(' ')[0] : 'Student'}
                                 </span>
-                                <p className="text-xs font-extrabold text-white leading-relaxed">{doubt.content}</p>
-                                <span className="text-[12px] text-slate-600 font-mono block mt-1">
+                                <p className="text-xs font-extrabold text-nx-text leading-relaxed">{doubt.content}</p>
+                                <span className="text-[12px] text-nx-text-subtle font-mono block mt-1">
                                   {new Date(doubt.createdAt).toLocaleString()}
                                 </span>
                               </div>
-                              <button
+                              <button type="button"
                                 onClick={() => setExpandedDoubtId(isExpanded ? null : doubt.id)}
-                                className="text-[12px] font-black text-slate-450 hover:text-white uppercase tracking-wider border border-slate-900 px-2 py-0.5 rounded bg-slate-900/40 cursor-pointer"
+                                className="text-[12px] font-black text-nx-text-muted hover:text-nx-text uppercase tracking-wider border border-nx-border px-2 py-0.5 rounded bg-nx-surface cursor-pointer"
                               >
                                 {isExpanded ? 'Collapse' : `Replies (${doubt.comments?.length || 0})`}
                               </button>
@@ -1788,21 +1892,21 @@ const CourseDetail = () => {
                                   initial={{ height: 0, opacity: 0 }}
                                   animate={{ height: "auto", opacity: 1 }}
                                   exit={{ height: 0, opacity: 0 }}
-                                  className="overflow-hidden mt-3 pl-4 border-l-2 border-slate-900 space-y-3"
+                                  className="overflow-hidden mt-3 pl-4 border-l-2 border-nx-border space-y-3"
                                 >
                                   <div className="space-y-2.5 max-h-[160px] overflow-y-auto pr-1">
                                     {(doubt.comments || []).length === 0 ? (
-                                      <p className="text-[12px] text-slate-500 italic">No replies yet.</p>
+                                      <p className="text-[12px] text-nx-text0 italic">No replies yet.</p>
                                     ) : (
                                       doubt.comments.map((comment: any) => (
-                                        <div key={comment.id} className="p-2 bg-slate-950 rounded-lg border border-slate-900/60 text-left">
+                                        <div key={comment.id} className="p-2 bg-nx-bg rounded-lg border border-nx-border text-left">
                                           <div className="flex justify-between items-center mb-1">
-                                            <span className={`text-[12px] font-black uppercase tracking-wider ${comment.user?.role === 'ADMIN' ? 'text-amber-400 bg-amber-500/10' : 'text-slate-400 bg-slate-900'} px-1.5 py-0.5 rounded`}>
+                                            <span className={`text-[12px] font-semibold ${comment.user?.role === 'ADMIN' ? 'text-amber-400 bg-amber-500/10' : 'text-nx-text-muted bg-nx-surface'} px-1.5 py-0.5 rounded`}>
                                               {comment.user?.name || 'User'} {comment.user?.role === 'ADMIN' && '★ Staff'}
                                             </span>
-                                            <span className="text-[12px] text-slate-650 font-mono">{new Date(comment.createdAt).toLocaleDateString()}</span>
+                                            <span className="text-[12px] text-nx-text-subtle font-mono">{new Date(comment.createdAt).toLocaleDateString()}</span>
                                           </div>
-                                          <p className="text-[12px] text-slate-350 leading-relaxed font-medium">{comment.content}</p>
+                                          <p className="text-[12px] text-nx-text-muted leading-relaxed font-medium">{comment.content}</p>
                                         </div>
                                       ))
                                     )}
@@ -1819,9 +1923,9 @@ const CourseDetail = () => {
                                       onKeyDown={(e) => {
                                         if (e.key === 'Enter') handlePostComment(doubt.id);
                                       }}
-                                      className="flex-1 bg-slate-950 border border-slate-900 rounded-lg px-2.5 py-1 text-xs text-white placeholder-slate-650 focus:outline-none focus:border-blue-500"
+                                      className="flex-1 bg-nx-bg border border-nx-border rounded-lg px-2.5 py-1 text-xs text-nx-text placeholder:text-nx-text-subtle focus:outline-none focus:border-blue-500"
                                     />
-                                    <button
+                                    <button type="button"
                                       onClick={() => handlePostComment(doubt.id)}
                                       className="px-3 py-1 bg-blue-600 hover:bg-blue-500 text-white font-extrabold uppercase rounded-lg text-[12px] tracking-wider transition cursor-pointer"
                                     >
@@ -1838,44 +1942,16 @@ const CourseDetail = () => {
                   )}
                 </div>
 
-                {/* 2. Direct Instant Support Options */}
-                <div className="p-4 bg-slate-900/20 border border-slate-900 rounded-xl space-y-3">
-                  <h4 className="text-[12px] font-black uppercase text-slate-500 tracking-widest flex items-center gap-1.5">
-                    <Zap size={12} className="text-amber-400" />
-                    Instant Staff Support
-                  </h4>
-                  <p className="text-[12px] text-slate-400 leading-relaxed font-medium">
-                    Want private support or need help with a custom code bug? Chat directly with our staff on WhatsApp or Telegram groups.
-                  </p>
-                  <div className="grid grid-cols-2 gap-3 pt-1">
-                    <a
-                      href={`https://chat.whatsapp.com/Ba4J77LOmzVBrlHjQtm6Ar?text=${encodeURIComponent(`Doubt in Course: ${courseTitle}, Topic: ${doubtTopicTitle}`)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 hover:border-emerald-500/50 text-emerald-450 hover:text-emerald-300 font-extrabold text-[12px] uppercase tracking-wider transition"
-                    >
-                      WhatsApp Help
-                    </a>
-                    <a
-                      href={`https://t.me/+tCapxtLwxNNlZjY1?text=${encodeURIComponent(`Doubt in Course: ${courseTitle}, Topic: ${doubtTopicTitle}`)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 hover:border-blue-500/50 text-blue-450 hover:text-blue-300 font-extrabold text-[12px] uppercase tracking-wider transition"
-                    >
-                      Telegram Help
-                    </a>
-                  </div>
-                </div>
               </div>
 
               {/* Bottom New Doubt Input Form */}
-              <form onSubmit={handlePostDoubt} className="border-t border-slate-900 pt-4 mt-2 space-y-2.5">
-                <textarea
+              <form onSubmit={handlePostDoubt} className="border-t border-nx-border pt-4 mt-2 space-y-2.5">
+                <textarea aria-label="Post a new doubt/question for the community..."
                   placeholder="Post a new doubt/question for the community..."
                   value={newDoubtText}
                   onChange={(e) => setNewDoubtText(e.target.value)}
                   rows={2}
-                  className="w-full bg-slate-950 border border-slate-900 rounded-xl p-3 text-xs text-white placeholder-slate-655 focus:outline-none focus:border-blue-500 resize-none font-medium"
+                  className="w-full bg-nx-bg border border-nx-border rounded-xl p-3 text-xs text-nx-text placeholder:text-nx-text-subtle focus:outline-none focus:border-blue-500 resize-none font-medium"
                 />
                 <button
                   type="submit"
@@ -1894,17 +1970,17 @@ const CourseDetail = () => {
         title="Interactive Technical Blueprint"
         size="xl"
         backdropClassName="bg-black/90 backdrop-blur-md"
-        className="bg-slate-950/70 border-slate-800 rounded-2xl p-8 items-center"
+        className="bg-nx-raised border-nx-border rounded-2xl p-8 items-center"
       >
-        <button
+        <button type="button"
           onClick={() => setLightboxImage(null)}
           aria-label="Close lightbox"
-          className="absolute right-4 top-4 text-xs font-bold text-slate-500 hover:text-white cursor-pointer"
+          className="absolute right-4 top-4 text-xs font-bold text-nx-text0 hover:text-nx-text cursor-pointer"
         >
           Close ✕
         </button>
         <div className="w-full flex justify-center">{lightboxImage}</div>
-        <p className="text-[12px] text-slate-400 font-bold uppercase tracking-wider mt-4">
+        <p className="text-[12px] text-nx-text-muted font-semibold mt-4">
           Interactive Technical Blueprint - Concept Visualized
         </p>
       </Dialog>

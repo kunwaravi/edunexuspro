@@ -34,24 +34,24 @@ const EmptyState: React.FC<EmptyStateProps> = ({
   className = '',
 }) => (
   <div
-    className={`rounded-2xl border p-10 text-center space-y-3 max-w-lg mx-auto ${
+    className={`rounded-nx-panel border p-10 text-center space-y-3 max-w-lg mx-auto ${
       tone === 'positive'
-        ? 'border-emerald-500/25 bg-emerald-500/5'
-        : 'border-slate-800 bg-slate-900/60'
+        ? 'border-nx-success/30 bg-nx-success/10'
+        : 'border-nx-border bg-nx-surface'
     } ${className}`}
   >
     <Icon
-      className={tone === 'positive' ? 'text-emerald-400/70 mx-auto' : 'text-slate-600 mx-auto'}
+      className={tone === 'positive' ? 'text-nx-success mx-auto' : 'text-nx-text-subtle mx-auto'}
       size={30}
       aria-hidden="true"
     />
-    <p className="text-slate-300 text-sm font-bold uppercase tracking-widest">{title}</p>
-    {description && <p className="text-slate-500 text-xs leading-relaxed">{description}</p>}
+    <p className="text-nx-text text-sm font-semibold">{title}</p>
+    {description && <p className="text-nx-text-muted text-xs leading-relaxed">{description}</p>}
     {action && (
       <button
         type="button"
         onClick={action.onClick}
-        className="inline-flex items-center gap-1.5 text-xs font-black text-amber-450 hover:text-amber-300 uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/60 rounded"
+        className="inline-flex items-center gap-1.5 text-xs font-black text-nx-warning hover:brightness-110 uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nx-focus/60 rounded"
       >
         {action.label}
       </button>

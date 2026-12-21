@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import * as courseService from '../services/courseService';
-import { requireEnrollment } from '../services/enrollmentService';
 import { authenticateToken, isAdmin } from '../middleware/auth';
 import { validate, createCourseSchema, createModuleSchema, createTopicSchema } from '../middleware/validation';
 
@@ -11,8 +10,27 @@ const router = Router();
 router.get('/', async (req: any, res: any, next: any) => {
   try {
     const categorySlug = typeof req.query.category === 'string' ? req.query.category : undefined;
-    const catalog = await courseService.getCatalogCourses(categorySlug);
+    const search = typeof req.query.q === 'string' ? req.query.q : (typeof req.query.search === 'string' ? req.query.search : undefined);
+    const difficulty = typeof req.query.difficulty === 'string' ? req.query.difficulty : undefined;
+    const catalog = await courseService.getCatalogCourses(categorySlug, { search, difficulty });
     res.json(catalog);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /api/courses/catalog - Paginated public catalog with server-side search/filters.
+// Registered BEFORE /:courseId/public and /:slug so "catalog" is not treated as a course slug.
+router.get('/catalog', async (req: any, res: any, next: any) => {
+  try {
+    const result = await courseService.getCatalogPage({
+      categorySlug: typeof req.query.category === 'string' ? req.query.category : undefined,
+      search: typeof req.query.q === 'string' ? req.query.q : (typeof req.query.search === 'string' ? req.query.search : undefined),
+      difficulty: typeof req.query.difficulty === 'string' ? req.query.difficulty : undefined,
+      page: typeof req.query.page === 'string' ? req.query.page : undefined,
+      limit: typeof req.query.limit === 'string' ? req.query.limit : undefined,
+    });
+    res.json(result);
   } catch (error) {
     next(error);
   }
@@ -42,7 +60,6 @@ router.get('/:courseId/module/:week', authenticateToken, async (req: any, res: a
     const weekNum = parseInt(week);
     const userId = req.user.id;
 
-    if (!(await requireEnrollment(req, res, courseId))) return;
 
     const moduleRecord = await courseService.getModuleByWeek(courseId, weekNum, userId);
 

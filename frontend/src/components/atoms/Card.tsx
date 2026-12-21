@@ -15,21 +15,37 @@ const Card: React.FC<CardProps> = ({
   onClick,
   hoverable = false,
 }) => {
-  const baseStyles = 'rounded-2xl border transition-all duration-300 relative overflow-hidden flex flex-col shadow-lg';
-  
+  // Nexus Learning OS tokens (P6-001): flat surface + 1px border; elevation
+  // is reserved for overlays. Radius comes from `rounded-nx-card` (12px).
+  const baseStyles = 'rounded-nx-card border transition-colors duration-200 relative overflow-hidden flex flex-col';
+
   const variants = {
-    default: 'bg-slate-900 border-slate-800',
-    glass: 'bg-slate-900/30 backdrop-blur-md border-slate-800',
-    accent: 'bg-slate-900 border-blue-500/20 shadow-blue-500/5',
-    outline: 'bg-transparent border-slate-800',
+    default: 'bg-nx-surface border-nx-border',
+    glass: 'bg-nx-surface/70 backdrop-blur-md border-nx-border',
+    accent: 'bg-nx-surface border-nx-primary/40',
+    outline: 'bg-transparent border-nx-border',
   };
 
-  const hoverStyles = hoverable || onClick ? 'cursor-pointer hover:border-slate-700 hover:shadow-xl hover:-translate-y-1' : '';
+  const hoverStyles = hoverable || onClick ? 'cursor-pointer hover:border-nx-border-strong' : '';
+
+  const interactive = typeof onClick === 'function';
+  const handleKeyDown = interactive
+    ? (e: React.KeyboardEvent<HTMLDivElement>) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick?.();
+        }
+      }
+    : undefined;
 
   return (
     <div
       className={`${baseStyles} ${variants[variant]} ${hoverStyles} ${className}`}
       onClick={onClick}
+      role={interactive ? 'button' : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      onKeyDown={handleKeyDown}
     >
       {children}
     </div>

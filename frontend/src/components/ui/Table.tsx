@@ -34,7 +34,7 @@ const TableHeader: React.FC<TableHeaderProps> = ({ children, className = '' }) =
 
 interface TableBodyProps {
   children: React.ReactNode;
-  /** Row dividers, e.g. "divide-y divide-slate-850". */
+  /** Row dividers, e.g. "divide-y divide-nx-border". */
   className?: string;
 }
 

@@ -168,7 +168,7 @@ const runLimited = (commandLine: string, cwd: string, timeoutMs: number, memLimi
   });
 };
 
-export const runCode = async (language: string, code: string): Promise<RunResult & { language: string }> => {
+export const runCode = async (language: string, code: string, options: { timeoutMs?: number } = {}): Promise<RunResult & { language: string }> => {
   const lang = language.toLowerCase() as SandboxLanguage;
   if (!SUPPORTED.has(lang)) {
     throw new Error(`Unsupported language: ${language}`);
@@ -190,7 +190,8 @@ export const runCode = async (language: string, code: string): Promise<RunResult
       }
     }
 
-    const result = await runLimited(RUN_CMD[lang], dir, TIMEOUT_MS, MEM_LIMIT[lang]);
+    const runtimeTimeout = options.timeoutMs && options.timeoutMs > 0 ? options.timeoutMs : TIMEOUT_MS;
+    const result = await runLimited(RUN_CMD[lang], dir, runtimeTimeout, MEM_LIMIT[lang]);
     return { ...result, language: lang };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

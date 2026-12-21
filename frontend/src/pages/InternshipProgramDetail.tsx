@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import BackButton from '../components/atoms/BackButton';
 import api from '../api';
 import LoadingState from '../components/atoms/LoadingState';
 import ErrorState from '../components/atoms/ErrorState';
-import { ArrowLeft, Clock, MapPin, Tag, FileText, CheckCircle2 } from 'lucide-react';
+import { Clock, MapPin, Tag, FileText, CheckCircle2 } from 'lucide-react';
 import {
   humanizeCategory,
   type InternshipProgram,
@@ -61,27 +62,22 @@ const InternshipProgramDetail = () => {
   const category = humanizeCategory(program?.categorySlug);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-nx-bg text-nx-text py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-3xl mx-auto space-y-8">
-        <Link
-          to="/internship"
-          className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400 hover:text-blue-400 transition rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
-        >
-          <ArrowLeft size={16} aria-hidden="true" /> Back to Internships
-        </Link>
+        <BackButton />
 
         {loading && !program ? (
           <LoadingState label="Loading program details…" variant="skeleton" rows={4} />
         ) : notFound ? (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-10 text-center space-y-4">
-            <FileText className="mx-auto text-slate-600" size={30} aria-hidden="true" />
-            <h1 className="text-lg font-bold text-white">Program not found</h1>
-            <p className="text-slate-400 text-sm leading-relaxed">
+          <div className="rounded-2xl border border-nx-border bg-nx-surface p-10 text-center space-y-4">
+            <FileText className="mx-auto text-nx-text-subtle" size={30} aria-hidden="true" />
+            <h1 className="text-lg font-bold text-nx-text">Program not found</h1>
+            <p className="text-nx-text-muted text-sm leading-relaxed">
               No internship program matches “{slug}”. It may have been renamed or removed.
             </p>
             <Link
               to="/internship"
-              className="inline-block px-5 py-2.5 rounded-xl border border-slate-700 text-slate-300 text-xs font-black uppercase tracking-widest hover:border-slate-500 transition-colors"
+              className="inline-block px-5 py-2.5 rounded-xl border border-nx-border text-nx-text-muted text-xs font-bold hover:border-nx-border-strong transition-colors"
             >
               View all programs
             </Link>
@@ -96,15 +92,15 @@ const InternshipProgramDetail = () => {
         ) : program ? (
           <>
             <header className="space-y-5">
-              <div className="flex flex-wrap items-center gap-2 text-[12px] font-bold uppercase tracking-wider">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-950/40 border border-blue-900/40 text-blue-300">
+              <div className="flex flex-wrap items-center gap-2 text-[12px] font-semibold">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-nx-signal/10 border border-nx-signal/30 text-nx-signal">
                   <Clock size={12} aria-hidden="true" /> {program.duration}
                 </span>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/60 border border-slate-800 text-slate-300">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-nx-surface border border-nx-border text-nx-text-muted">
                   <MapPin size={12} aria-hidden="true" /> {program.mode}
                 </span>
                 {category && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/60 border border-slate-800 text-slate-400">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-nx-surface border border-nx-border text-nx-text-muted">
                     <Tag size={12} aria-hidden="true" /> {category}
                   </span>
                 )}
@@ -112,44 +108,44 @@ const InternshipProgramDetail = () => {
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border ${
                     program.isOpen
                       ? 'bg-emerald-950/40 border-emerald-900/40 text-emerald-300'
-                      : 'bg-slate-900/60 border-slate-800 text-slate-400'
+                      : 'bg-nx-surface border-nx-border text-nx-text-muted'
                   }`}
                 >
                   {program.isOpen ? 'Applications open' : 'Applications closed'}
                 </span>
               </div>
 
-              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight">
+              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-nx-text leading-tight">
                 {program.title}
               </h1>
 
-              <p className="text-slate-300 text-sm sm:text-base leading-relaxed whitespace-pre-line">
+              <p className="text-nx-text-muted text-sm sm:text-base leading-relaxed whitespace-pre-line">
                 {program.description}
               </p>
             </header>
 
             <section
               aria-labelledby="apply-checklist-heading"
-              className="rounded-3xl border border-slate-900/60 bg-slate-900/30 p-6 sm:p-8 space-y-4"
+              className="rounded-3xl border border-nx-border bg-nx-surface p-6 sm:p-8 space-y-4"
             >
-              <h2 id="apply-checklist-heading" className="text-base font-bold text-white">
+              <h2 id="apply-checklist-heading" className="text-base font-bold text-nx-text">
                 What you will need to apply
               </h2>
               <ul className="space-y-2.5">
                 {APPLY_CHECKLIST.map((item) => (
-                  <li key={item} className="flex items-start gap-2.5 text-slate-400 text-xs sm:text-sm leading-relaxed">
-                    <CheckCircle2 size={15} className="text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                  <li key={item} className="flex items-start gap-2.5 text-nx-text-muted text-xs sm:text-sm leading-relaxed">
+                    <CheckCircle2 size={15} className="text-nx-success shrink-0 mt-0.5" aria-hidden="true" />
                     {item}
                   </li>
                 ))}
               </ul>
             </section>
 
-            <section className="rounded-3xl border border-blue-900/40 bg-gradient-to-br from-blue-950/40 to-slate-900/40 p-6 sm:p-8 space-y-4 text-center">
-              <h2 className="text-xl sm:text-2xl font-bold text-white">
+            <section className="rounded-3xl border border-nx-border bg-nx-surface p-6 sm:p-8 space-y-4 text-center">
+              <h2 className="text-xl sm:text-2xl font-bold text-nx-text">
                 {program.isOpen ? 'Ready to apply?' : 'Applications are currently closed'}
               </h2>
-              <p className="text-slate-400 text-sm leading-relaxed max-w-xl mx-auto">
+              <p className="text-nx-text-muted text-sm leading-relaxed max-w-xl mx-auto">
                 {program.isOpen
                   ? 'Sign in and submit your application for this program. You will get an application reference code and can track the outcome from your dashboard.'
                   : 'This program is not accepting new applications at the moment. Existing applications are unaffected and can still be tracked from your dashboard.'}
@@ -158,7 +154,7 @@ const InternshipProgramDetail = () => {
                 {program.isOpen ? (
                   <Link
                     to={`/internship/${program.slug}/apply`}
-                    className="inline-block px-6 py-3 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-800 text-white text-sm font-black uppercase tracking-widest shadow-lg shadow-blue-600/20 hover:shadow-blue-600/40 hover:-translate-y-0.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+                    className="inline-block px-6 py-3 rounded-xl bg-nx-accent hover:bg-nx-accent-strong text-nx-on-accent text-sm font-bold shadow-lg  hover:-translate-y-0.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
                   >
                     Apply Now
                   </Link>
@@ -166,14 +162,14 @@ const InternshipProgramDetail = () => {
                   <button
                     type="button"
                     disabled
-                    className="px-6 py-3 rounded-xl bg-slate-800/70 border border-slate-700 text-slate-500 text-sm font-black uppercase tracking-widest cursor-not-allowed"
+                    className="px-6 py-3 rounded-xl bg-nx-raised border border-nx-border text-nx-text-subtle text-sm font-bold cursor-not-allowed"
                   >
                     Apply Now — Closed
                   </button>
                 )}
                 <Link
                   to="/dashboard"
-                  className="inline-block px-6 py-3 rounded-xl border border-slate-700 text-slate-300 text-sm font-black uppercase tracking-widest hover:border-slate-500 transition-colors"
+                  className="inline-block px-6 py-3 rounded-xl border border-nx-border text-nx-text-muted text-sm font-bold hover:border-nx-border-strong transition-colors"
                 >
                   My Applications
                 </Link>

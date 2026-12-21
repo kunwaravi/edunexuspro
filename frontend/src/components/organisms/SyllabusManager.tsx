@@ -46,11 +46,11 @@ const SyllabusManager: React.FC<SyllabusManagerProps> = ({
   const strokeDashoffset = circumference - (completedPercentage / 100) * circumference;
 
   return (
-    <div className="w-full bg-slate-900/40 border border-slate-800 rounded-2xl p-4 space-y-3.5">
-      <h2 className="text-lg font-extrabold tracking-tight px-2 pb-2 border-b border-slate-800 text-white">Course Chapters</h2>
+    <div className="w-full bg-nx-surface border border-nx-border rounded-2xl p-4 space-y-3.5">
+      <h2 className="text-lg font-extrabold tracking-tight px-2 pb-2 border-b border-nx-border text-nx-text">Course Chapters</h2>
       
       {/* Circular Progress Widget in Sidebar */}
-      <div className="flex items-center gap-3.5 p-3 bg-slate-900/60 border border-slate-800/85 rounded-xl shadow-inner">
+      <div className="flex items-center gap-3.5 p-3 bg-nx-surface border border-nx-border/85 rounded-xl shadow-inner">
         <div className="relative flex items-center justify-center shrink-0">
           <svg className="w-12 h-12 transform -rotate-90">
             <circle
@@ -75,28 +75,28 @@ const SyllabusManager: React.FC<SyllabusManagerProps> = ({
               fill="transparent"
             />
           </svg>
-          <span className="absolute text-[12px] font-black text-white">{completedPercentage}%</span>
+          <span className="absolute text-[12px] font-black text-nx-text">{completedPercentage}%</span>
         </div>
         <div>
-          <h3 className="text-xs font-black text-slate-100 uppercase tracking-wider">Track Progress</h3>
-          <p className="text-[12px] font-bold text-slate-400 uppercase mt-0.5">{currentWeek} of {weeks.length} Chapters Completed</p>
+          <h3 className="text-xs font-extrabold text-nx-text tracking-wider">Track Progress</h3>
+          <p className="text-[12px] font-bold text-nx-text-muted uppercase mt-0.5">{currentWeek} of {weeks.length} Chapters Completed</p>
         </div>
       </div>
       
       {/* List ↔ Map toggle (issue #73) */}
-      <div className="flex rounded-lg border border-slate-800 overflow-hidden">
-        <button
+      <div className="flex rounded-lg border border-nx-border overflow-hidden">
+        <button type="button"
           onClick={() => setShowMap(false)}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 text-[12px] font-black uppercase tracking-widest transition-colors ${
-            !showMap ? 'bg-cyan-500/15 text-cyan-400' : 'bg-slate-900/40 text-slate-500 hover:text-slate-300'
+          className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 text-[12px] font-bold transition-colors ${
+            !showMap ? 'bg-cyan-500/15 text-cyan-400' : 'bg-nx-surface text-nx-text0 hover:text-nx-text'
           }`}
         >
           <List size={12} /> List
         </button>
-        <button
+        <button type="button"
           onClick={() => setShowMap(true)}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 text-[12px] font-black uppercase tracking-widest transition-colors ${
-            showMap ? 'bg-cyan-500/15 text-cyan-400' : 'bg-slate-900/40 text-slate-500 hover:text-slate-300'
+          className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 text-[12px] font-bold transition-colors ${
+            showMap ? 'bg-cyan-500/15 text-cyan-400' : 'bg-nx-surface text-nx-text0 hover:text-nx-text'
           }`}
         >
           <MapIcon size={12} /> Map
@@ -119,7 +119,7 @@ const SyllabusManager: React.FC<SyllabusManagerProps> = ({
       ) : (
       <div className="space-y-2.5">
         {/* Course Home Overview Button */}
-        <button
+        <button type="button"
           onClick={() => {
             if (setViewState) {
               setViewState('course-home');
@@ -129,23 +129,23 @@ const SyllabusManager: React.FC<SyllabusManagerProps> = ({
           className={`w-full text-left p-3.5 rounded-xl border flex items-center justify-between transition-all duration-200 group cursor-pointer ${
             viewState === 'course-home'
               ? 'bg-cyan-500/10 border-cyan-500/50 text-white shadow-lg shadow-cyan-500/5' 
-              : 'bg-slate-800/40 border-slate-700/50 text-slate-300 hover:bg-slate-800 hover:border-slate-600'
+              : 'bg-nx-raised border-nx-border text-nx-text hover:bg-nx-raised hover:border-nx-border-strong'
           }`}
         >
           <div className="flex items-center gap-3">
             <div className={`p-2 rounded-lg transition-colors ${
               viewState === 'course-home'
                 ? 'bg-cyan-500/20 text-cyan-400' 
-                : 'bg-slate-700/50 text-slate-400'
+                : 'bg-nx-raised text-nx-text-muted'
             }`}>
               <Home size={18} />
             </div>
             <div>
-              <p className="text-xs text-slate-400 font-bold uppercase tracking-wider">Overview</p>
+              <p className="text-xs text-nx-text-muted font-semibold">Overview</p>
               <h4 className="text-sm font-bold">Course Syllabus Outline</h4>
             </div>
           </div>
-          <ChevronRight size={16} className="text-slate-500 group-hover:translate-x-0.5 transition-transform" />
+          <ChevronRight size={16} className="text-nx-text0 group-hover:translate-x-0.5 transition-transform" />
         </button>
 
         {/* D3: Interactive Challenges entry — shown only for courses that have
@@ -153,20 +153,20 @@ const SyllabusManager: React.FC<SyllabusManagerProps> = ({
         {courseId && challengeTotal > 0 && (
           <Link
             to={`/course/${courseId}/challenges`}
-            className="w-full text-left p-3.5 rounded-xl border flex items-center justify-between transition-all duration-200 group cursor-pointer bg-slate-800/40 border-slate-700/50 text-slate-300 hover:bg-slate-800 hover:border-slate-600"
+            className="w-full text-left p-3.5 rounded-xl border flex items-center justify-between transition-all duration-200 group cursor-pointer bg-nx-raised border-nx-border text-nx-text hover:bg-nx-raised hover:border-nx-border-strong"
           >
             <div className="flex items-center gap-3">
               <div className="p-2 rounded-lg transition-colors bg-emerald-500/15 text-emerald-400">
                 <Code2 size={18} />
               </div>
               <div>
-                <p className="text-xs text-slate-400 font-bold uppercase tracking-wider">Challenges</p>
+                <p className="text-xs text-nx-text-muted font-semibold">Challenges</p>
                 <h4 className="text-sm font-bold">
                   {challengeCompleted}/{challengeTotal} completed
                 </h4>
               </div>
             </div>
-            <ChevronRight size={16} className="text-slate-500 group-hover:translate-x-0.5 transition-transform" />
+            <ChevronRight size={16} className="text-nx-text0 group-hover:translate-x-0.5 transition-transform" />
           </Link>
         )}
 
@@ -175,18 +175,18 @@ const SyllabusManager: React.FC<SyllabusManagerProps> = ({
         {courseId && practiceCategory && (
           <Link
             to={`/practice/arena?category=${practiceCategory}`}
-            className="w-full text-left p-3.5 rounded-xl border flex items-center justify-between transition-all duration-200 group cursor-pointer bg-slate-800/40 border-slate-700/50 text-slate-300 hover:bg-slate-800 hover:border-slate-600"
+            className="w-full text-left p-3.5 rounded-xl border flex items-center justify-between transition-all duration-200 group cursor-pointer bg-nx-raised border-nx-border text-nx-text hover:bg-nx-raised hover:border-nx-border-strong"
           >
             <div className="flex items-center gap-3">
               <div className="p-2 rounded-lg transition-colors bg-sky-500/15 text-sky-400">
                 <Target size={18} />
               </div>
               <div>
-                <p className="text-xs text-slate-400 font-bold uppercase tracking-wider">Practice</p>
+                <p className="text-xs text-nx-text-muted font-semibold">Practice</p>
                 <h4 className="text-sm font-bold">{practiceCategory} Practice Arena</h4>
               </div>
             </div>
-            <ChevronRight size={16} className="text-slate-500 group-hover:translate-x-0.5 transition-transform" />
+            <ChevronRight size={16} className="text-nx-text0 group-hover:translate-x-0.5 transition-transform" />
           </Link>
         )}
 
@@ -196,7 +196,7 @@ const SyllabusManager: React.FC<SyllabusManagerProps> = ({
           const isActive = index === activeWeekIndex && viewState !== 'course-home';
           
           return (
-            <button
+            <button type="button"
               key={index}
               disabled={!isUnlocked}
               onClick={() => {
@@ -210,8 +210,8 @@ const SyllabusManager: React.FC<SyllabusManagerProps> = ({
                 isActive 
                   ? 'bg-cyan-500/10 border-cyan-500/50 text-white shadow-lg shadow-cyan-500/5' 
                   : isUnlocked 
-                    ? 'bg-slate-800/40 border-slate-700/50 text-slate-300 hover:bg-slate-800 hover:border-slate-600' 
-                    : 'bg-slate-950/20 border-slate-900 text-slate-500 opacity-50 cursor-not-allowed'
+                    ? 'bg-nx-raised border-nx-border text-nx-text hover:bg-nx-raised hover:border-nx-border-strong' 
+                    : 'bg-nx-raised border-nx-border text-nx-text0 opacity-50 cursor-not-allowed'
               }`}
             >
               <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -220,17 +220,17 @@ const SyllabusManager: React.FC<SyllabusManagerProps> = ({
                   isCompleted
                     ? 'bg-emerald-500/15 border border-emerald-500 text-emerald-400'
                     : isUnlocked
-                      ? 'bg-slate-800 border border-slate-700 text-cyan-400'
-                      : 'bg-slate-800 border border-slate-800/70 text-slate-500'
+                      ? 'bg-nx-raised border border-nx-border text-cyan-400'
+                      : 'bg-nx-raised border border-nx-border text-nx-text0'
                 }`}>
                   {isCompleted ? '✓' : isUnlocked ? week.week : '🔒'}
                 </span>
                 <div className="min-w-0">
-                  <p className="text-[12px] text-slate-400 font-bold uppercase tracking-wider">Chapter {week.week}</p>
+                  <p className="text-[12px] text-nx-text-muted font-semibold">Chapter {week.week}</p>
                   <h4 className="text-sm font-bold leading-snug break-words md:truncate">{week.title}</h4>
                 </div>
               </div>
-              {isUnlocked && <ChevronRight size={16} className="shrink-0 text-slate-500 group-hover:translate-x-0.5 transition-transform" />}
+              {isUnlocked && <ChevronRight size={16} className="shrink-0 text-nx-text0 group-hover:translate-x-0.5 transition-transform" />}
             </button>
           );
         })}

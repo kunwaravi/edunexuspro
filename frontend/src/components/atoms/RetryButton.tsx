@@ -24,7 +24,7 @@ const RetryButton: React.FC<RetryButtonProps> = ({
     type="button"
     onClick={onClick}
     disabled={loading}
-    className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-700 hover:border-slate-500 text-slate-200 hover:text-white text-[12px] font-black uppercase tracking-widest transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 ${className}`}
+    className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-nx-control border border-nx-border-strong text-nx-text hover:bg-nx-raised text-[12px] font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nx-focus/60 ${className}`}
   >
     <RotateCw size={13} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
     {label}

@@ -10,6 +10,16 @@ import {
   Share2,
   TrendingUp,
   Users,
+  Map,
+  FileQuestion,
+  Code2,
+  MessageSquare,
+  LayoutDashboard,
+  ClipboardList,
+  Ticket,
+  Bell,
+  ScrollText,
+  Activity,
 } from 'lucide-react';
 
 /**
@@ -23,6 +33,17 @@ import {
 export type AdminTab =
   | 'transactions'
   | 'cms'
+  | 'learningPaths'
+  | 'finalExams'
+  | 'challenges'
+  | 'forum'
+  | 'overview'
+  | 'assignments'
+  | 'projects'
+  | 'practice'
+  | 'coupons'
+  | 'notifications'
+  | 'auditLogs'
   | 'users'
   | 'analytics'
   | 'referrals'
@@ -53,10 +74,19 @@ export interface AdminTabGroup {
  */
 export const ADMIN_TAB_GROUPS: AdminTabGroup[] = [
   {
+    label: 'Overview',
+    hint: 'Platform totals at a glance',
+    tabs: [
+      { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+    ],
+  },
+  {
     label: 'Operations',
     hint: 'Day-to-day queues that need an admin decision',
     tabs: [
       { id: 'review', label: 'Review Queue', icon: ClipboardCheck },
+      { id: 'assignments', label: 'Assignments', icon: ClipboardList },
+      { id: 'projects', label: 'Projects', icon: FileCode2 },
       { id: 'internships', label: 'Internships', icon: Briefcase },
       { id: 'internshipRecords', label: 'Internship Records', icon: FileCode2 },
     ],
@@ -65,24 +95,32 @@ export const ADMIN_TAB_GROUPS: AdminTabGroup[] = [
     label: 'Catalog',
     hint: 'Course content and the payment/certificate records behind it',
     tabs: [
-      { id: 'cms', label: 'Course Syllabus CMS', icon: BookOpen },
-      { id: 'transactions', label: 'Payment Audits', icon: DollarSign },
+      { id: 'cms', label: 'Courses · Lessons · Quizzes', icon: BookOpen },
+      { id: 'learningPaths', label: 'Learning Paths', icon: Map },
+      { id: 'finalExams', label: 'Final Exams', icon: FileQuestion },
+      { id: 'challenges', label: 'Coding Challenges', icon: Code2 },
+      { id: 'practice', label: 'Practice Arena', icon: Activity },
+      { id: 'transactions', label: 'Payments & Certificates', icon: DollarSign },
+      { id: 'coupons', label: 'Coupons', icon: Ticket },
     ],
   },
   {
     label: 'Community',
     hint: 'Registered people and the messages and referrals they generate',
     tabs: [
-      { id: 'users', label: 'User Management', icon: Users },
+      { id: 'users', label: 'Students', icon: Users },
       { id: 'referrals', label: 'Referral Tracker', icon: Share2 },
       { id: 'messages', label: 'Contact Messages', icon: Mail },
+      { id: 'forum', label: 'Forum', icon: MessageSquare },
+      { id: 'notifications', label: 'Notifications', icon: Bell },
     ],
   },
   {
     label: 'Insights',
-    hint: 'Aggregate reporting and the public contact details',
+    hint: 'Aggregate reporting, audit trail and public contact details',
     tabs: [
       { id: 'analytics', label: 'Analytics', icon: TrendingUp },
+      { id: 'auditLogs', label: 'Audit Logs', icon: ScrollText },
       { id: 'settings', label: 'Contact Settings', icon: Settings },
     ],
   },

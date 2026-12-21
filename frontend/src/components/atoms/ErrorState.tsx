@@ -30,11 +30,11 @@ const ErrorState: React.FC<ErrorStateProps> = ({
 }) => (
   <div
     role="alert"
-    className={`rounded-2xl border border-red-500/25 bg-red-500/5 p-8 text-center space-y-3 max-w-lg mx-auto ${className}`}
+    className={`rounded-nx-panel border border-nx-danger/30 bg-nx-danger/10 p-8 text-center space-y-3 max-w-lg mx-auto ${className}`}
   >
-    <AlertTriangle className="text-red-400 mx-auto" size={28} aria-hidden="true" />
-    <p className="text-slate-200 text-sm font-bold">{title}</p>
-    <p className="text-slate-400 text-xs leading-relaxed">{message}</p>
+    <AlertTriangle className="text-nx-danger mx-auto" size={28} aria-hidden="true" />
+    <p className="text-nx-text text-sm font-bold">{title}</p>
+    <p className="text-nx-text-muted text-xs leading-relaxed">{message}</p>
     {onRetry && <RetryButton onClick={onRetry} label={retryLabel} loading={retrying} />}
   </div>
 );

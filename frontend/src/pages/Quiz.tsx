@@ -159,7 +159,7 @@ const Quiz = () => {
     return (
       <div className="flex flex-col items-center justify-center py-32 space-y-4">
         <Spinner size="lg" />
-        <p className="text-slate-400 font-medium">Loading quiz environment...</p>
+        <p className="text-nx-text-muted font-medium">Loading quiz environment...</p>
       </div>
     );
   }
@@ -168,8 +168,8 @@ const Quiz = () => {
     return (
       <div className="max-w-md mx-auto text-center py-16 space-y-4">
         <AlertTriangle className="text-red-500 mx-auto" size={48} />
-        <h1 className="text-xl font-bold text-white">Access Blocked</h1>
-        <p className="text-slate-400 text-sm">{fetchError}</p>
+        <h1 className="text-xl font-bold text-nx-text">Access Blocked</h1>
+        <p className="text-nx-text-muted text-sm">{fetchError}</p>
         <Button 
           variant="outline"
           onClick={() => navigate(`/course/${courseId}`)}
@@ -196,8 +196,8 @@ const Quiz = () => {
     return (
       <PageContainer maxWidth="max-w-2xl" className="py-16 text-center space-y-6">
         <AlertTriangle className="text-amber-400 mx-auto" size={40} />
-        <h1 className="text-2xl font-extrabold text-white">No Questions Available</h1>
-        <p className="text-slate-400 text-sm max-w-md mx-auto">
+        <h1 className="text-2xl font-extrabold text-nx-text">No Questions Available</h1>
+        <p className="text-nx-text-muted text-sm max-w-md mx-auto">
           This {topicId ? 'topic' : 'chapter'} quiz has no questions yet. Please check back soon.
         </p>
         <Button variant="outline" onClick={() => navigate(`/course/${courseId}`)}>
@@ -219,13 +219,13 @@ const Quiz = () => {
 
       {/* Progress tracking line */}
       <div className="space-y-1.5">
-        <div className="flex justify-between items-center text-xs text-slate-400 font-semibold uppercase">
+        <div className="flex justify-between items-center text-xs text-nx-text-muted font-semibold uppercase">
           <span>Question {currentQuestionIndex + 1} of {questions.length}</span>
           <span>{Math.round(((currentQuestionIndex + 1) / questions.length) * 100)}% Complete</span>
         </div>
-        <div className="w-full h-1.5 bg-slate-950 rounded-full overflow-hidden p-[0.5px]">
+        <div className="w-full h-1.5 bg-nx-bg rounded-full overflow-hidden p-[0.5px]">
           <div 
-            className="h-full bg-blue-500 rounded-full transition-all duration-300"
+            className="h-full bg-nx-accent rounded-full transition-all duration-300"
             style={{ width: `${((currentQuestionIndex + 1) / questions.length) * 100}%` }}
           ></div>
         </div>
@@ -244,7 +244,7 @@ const Quiz = () => {
         </AnimatePresence>
 
         {/* Footer controls layout */}
-        <div className="flex justify-between items-center border-t border-slate-800 pt-6 mt-6">
+        <div className="flex justify-between items-center border-t border-nx-border pt-6 mt-6">
           <Button
             variant="outline"
             onClick={handlePrev}
@@ -263,7 +263,7 @@ const Quiz = () => {
                 isLoading={isSubmitting}
                 onClick={() => handleSubmitQuiz()}
                 rightIcon={<Send size={14} />}
-                className="text-slate-400 hover:text-white"
+                className="text-nx-text-muted hover:text-nx-text"
               >
                 Submit
               </Button>

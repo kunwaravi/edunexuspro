@@ -17,6 +17,7 @@ import {
 import api from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useUI } from '../context/UIContext';
+import { useGoBack } from '../hooks/useGoBack';
 
 // ── UPI config (overridable via Vite env — see frontend/.env.example) ──────────
 const UPI_ID = (import.meta.env.VITE_UPI_ID as string) || 'edunexuss@ptyes';
@@ -28,7 +29,7 @@ const TAGLINE = 'Learn. Build. Innovate.';
 const HOW_TO_PAY = [
   { step: '1', title: 'Open any UPI App', desc: 'PhonePe, GPay, Paytm, or your bank app' },
   { step: '2', title: 'Scan the QR or tap "Pay by Any UPI App"', desc: 'Enter the exact amount shown' },
-  { step: '3', title: 'Pay the course fee', desc: 'Confirm once inside your UPI app' },
+  { step: '3', title: 'Pay the certificate fee', desc: 'Confirm once inside your UPI app' },
   { step: '4', title: 'Complete the payment', desc: 'Then tap "I’ve Completed Payment" below' },
 ];
 
@@ -39,6 +40,7 @@ const upiPayload = (amount: number) =>
 const PayPage: React.FC = () => {
   const { courseId } = useParams<{ courseId: string }>();
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const { user } = useAuth();
   const { addToast } = useUI();
 
@@ -58,6 +60,8 @@ const PayPage: React.FC = () => {
   // Course price comes from the catalog API (single source of truth — no hardcoded ₹699).
   const [coursePrice, setCoursePrice] = useState<number | null>(null);
   const [priceError, setPriceError] = useState(false);
+  const [eligible, setEligible] = useState(true);
+  const [eligibility, setEligibility] = useState<any>(null);
   // Canonical Course.id resolved from the (possibly slug) route param.
   const [courseIdResolved, setCourseIdResolved] = useState<string | undefined>(courseId);
 
@@ -95,6 +99,10 @@ const PayPage: React.FC = () => {
         const res = await api.get(`/payments/status/${courseIdResolved}`);
         if (mounted) {
           setIsPaid(!!res.data.paid);
+          if (typeof res.data.eligible === 'boolean') setEligible(res.data.eligible);
+          if (res.data.eligibility) setEligibility(res.data.eligibility);
+          if (typeof res.data.certificateFee === 'number') setCoursePrice(res.data.certificateFee);
+          else setPriceError(false);
           // Resume "awaiting admin verification" if a proof is already pending.
           if (res.data.pending?.status === 'PENDING' || res.data.pending?.status === 'PENDING_VERIFICATION') {
             setSubmitted(true);
@@ -268,15 +276,47 @@ const PayPage: React.FC = () => {
           <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mx-auto">
             <AlertCircle size={32} className="text-red-500" />
           </div>
-          <h1 className="text-xl font-black text-slate-900 mt-4">Could not load this course</h1>
-          <p className="text-sm text-slate-500 mt-2">
+          <h1 className="text-xl font-extrabold text-slate-900 mt-4">Could not load this course</h1>
+          <p className="text-sm text-nx-text0 mt-2">
             We couldn't fetch the course details. Please go back and try again in a moment.
           </p>
-          <button
-            onClick={() => navigate(-1)}
+          <button type="button"
+            onClick={goBack}
             className="mt-6 w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition"
           >
             Go Back
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // P5-001: certificate payment is only available after learning + quizzes + final exam.
+  if (!isPaid && !submitted && !eligible) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center px-4">
+        <div className="w-full max-w-md bg-white rounded-3xl shadow-xl p-8 text-center space-y-4">
+          <div className="w-16 h-16 rounded-full bg-amber-500/15 flex items-center justify-center mx-auto">
+            <AlertCircle size={32} className="text-amber-600" />
+          </div>
+          <h1 className="text-xl font-extrabold text-slate-900">Certificate Not Yet Eligible</h1>
+          <p className="text-sm text-nx-text0">Learning is free. You can pay for certificate issuance only after completing the required learning and assessments.</p>
+          {Array.isArray(eligibility?.missing) && eligibility.missing.length > 0 && (
+            <ul className="text-left text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1">
+              {eligibility.missing.map((m: string, i: number) => <li key={i}>• {m}</li>)}
+            </ul>
+          )}
+          <button type="button"
+            onClick={() => navigate(`/course/${encodeURIComponent(courseIdResolved || courseId || '')}`)}
+            className="w-full py-3 bg-sky-600 hover:bg-sky-700 text-nx-text font-black rounded-xl transition"
+          >
+            Continue Learning
+          </button>
+          <button type="button"
+            onClick={() => navigate(`/course/${encodeURIComponent(courseIdResolved || courseId || '')}/final-exam`)}
+            className="w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition"
+          >
+            Go to Final Exam
           </button>
         </div>
       </div>
@@ -291,17 +331,17 @@ const PayPage: React.FC = () => {
           <div className="w-16 h-16 rounded-full bg-emerald-500/15 flex items-center justify-center mx-auto">
             <BadgeCheck size={32} className="text-emerald-600" />
           </div>
-          <h1 className="text-xl font-black text-slate-900 mt-4">Already Unlocked 🎓</h1>
-          <p className="text-sm text-slate-500 mt-2">
+          <h1 className="text-xl font-extrabold text-slate-900 mt-4">Already Unlocked 🎓</h1>
+          <p className="text-sm text-nx-text0 mt-2">
             Your payment is verified and your certificate is ready.
           </p>
-          <button
+          <button type="button"
             onClick={() => navigate(`/certificate?courseId=${encodeURIComponent(courseIdResolved || '')}`)}
-            className="mt-6 w-full py-3 bg-sky-600 hover:bg-sky-700 text-white font-black rounded-xl transition"
+            className="mt-6 w-full py-3 bg-sky-600 hover:bg-sky-700 text-nx-text font-black rounded-xl transition"
           >
             Open High-Resolution Certificate
           </button>
-          <button
+          <button type="button"
             onClick={() => navigate(`/course/${courseIdResolved}`)}
             className="mt-3 w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition"
           >
@@ -320,11 +360,11 @@ const PayPage: React.FC = () => {
           <div className="w-16 h-16 rounded-full bg-amber-500/15 flex items-center justify-center mx-auto">
             <Clock size={32} className="text-amber-500" />
           </div>
-          <h1 className="text-xl font-black text-slate-900 mt-4">Payment Submitted!</h1>
-          <p className="text-amber-600 text-xs font-bold uppercase tracking-wider mt-1">
+          <h1 className="text-xl font-extrabold text-slate-900 mt-4">Payment Submitted!</h1>
+          <p className="text-amber-600 text-xs font-semibold mt-1">
             Awaiting Admin Verification
           </p>
-          <p className="text-sm text-slate-500 mt-4 leading-relaxed">
+          <p className="text-sm text-nx-text0 mt-4 leading-relaxed">
             Your UPI payment has been recorded. Our team will verify the transaction and unlock your
             certificate shortly (usually within 24 hours).
           </p>
@@ -334,7 +374,7 @@ const PayPage: React.FC = () => {
               Keep your UPI transaction screenshot handy in case verification needs it.
             </p>
           </div>
-          <button
+          <button type="button"
             onClick={() => navigate('/dashboard')}
             className="mt-6 w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition"
           >
@@ -351,33 +391,33 @@ const PayPage: React.FC = () => {
         {/* ── Header ─────────────────────────────────────────────── */}
         <div className="bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-600 px-6 pt-5 pb-6 text-white relative">
           <div className="flex items-center justify-between">
-            <button
-              onClick={() => navigate(-1)}
-              className="inline-flex items-center gap-1.5 text-white/90 hover:text-white text-xs font-bold uppercase tracking-wide transition"
+            <button type="button"
+              onClick={goBack}
+              className="inline-flex items-center gap-1.5 text-nx-text/90 hover:text-nx-text text-xs font-semibold tracking-wide transition"
               aria-label="Go back"
             >
               <ArrowLeft size={16} /> Back
             </button>
-            <span className="inline-flex items-center gap-1 bg-white/15 border border-white/25 rounded-full px-3 py-1 text-[12px] font-black uppercase tracking-widest">
+            <span className="inline-flex items-center gap-1 bg-white/15 border border-white/25 rounded-full px-3 py-1 text-[12px] font-bold">
               <ShieldCheck size={12} /> Secure Payment
             </span>
           </div>
           <div className="mt-5 text-center">
-            <h1 className="text-lg font-black tracking-tight">EDUNEXUS PRO</h1>
-            <p className="text-[12px] text-white/80 font-semibold uppercase tracking-[0.2em]">{TAGLINE}</p>
+            <h1 className="text-lg font-extrabold tracking-tight">EDUNEXUS PRO</h1>
+            <p className="text-[12px] text-nx-text/80 font-semibold uppercase tracking-[0.2em]">{TAGLINE}</p>
           </div>
         </div>
 
         {/* ── Amount ─────────────────────────────────────────────── */}
         <div className="px-6 pt-6 pb-2 text-center">
-          <p className="text-[12px] font-black text-slate-400 uppercase tracking-widest">Credential Fee</p>
+          <p className="text-[12px] font-black text-nx-text-muted uppercase tracking-widest">Credential Fee</p>
           <div className="mt-1 flex items-center justify-center gap-2">
             {finalDiscount > 0 && coursePrice != null && (
-              <span className="text-slate-400 line-through text-lg font-semibold">₹{coursePrice}</span>
+              <span className="text-nx-text-muted line-through text-lg font-semibold">₹{coursePrice}</span>
             )}
             <span className="text-4xl font-black text-slate-900">₹{currentPrice}</span>
           </div>
-          <p className="text-xs text-slate-500 mt-1 font-medium">One-time payment | All Courses – One Price</p>
+          <p className="text-xs text-nx-text0 mt-1 font-medium">Learning is free · Payment only for certificate issuance</p>
         </div>
 
         {paymentError && (
@@ -389,18 +429,20 @@ const PayPage: React.FC = () => {
 
         {/* ── QR code ────────────────────────────────────────────── */}
         <div className="px-6 pt-6">
-          <div className="bg-gradient-to-br from-sky-50 to-blue-100 border border-sky-100 rounded-2xl p-6">
+          <div className="bg-gradient-to-br from-sky-50 to-blue-100 border border-sky-100 rounded-2xl p-4 sm:p-6">
             <div className="flex items-center justify-center gap-2 text-sky-700">
               <QrCode size={18} />
-              <h2 className="text-sm font-black uppercase tracking-widest">Scan & Pay</h2>
+              <h2 className="text-sm font-extrabold tracking-tight">Scan &amp; Pay</h2>
             </div>
-            <p className="text-center text-xs text-slate-500 mt-1 font-medium">
+            <p className="text-center text-xs text-nx-text0 mt-1 font-medium">
               Scan this QR code using any UPI app
             </p>
-            <div className="mt-4 flex justify-center bg-white rounded-2xl p-4 shadow-sm w-fit mx-auto">
+            {/* Responsive QR: fills available width on narrow phones (≤340px)
+                instead of overflowing the card; stays 190px on larger screens. */}
+            <div className="mt-4 flex justify-center bg-white rounded-2xl p-3 sm:p-4 shadow-sm w-fit max-w-full mx-auto [&>svg]:max-w-full [&>svg]:h-auto">
               <QRCodeSVG value={upiPayload(currentPrice)} size={190} level="H" includeMargin />
             </div>
-            <p className="text-center text-[12px] text-slate-400 mt-2 font-mono">
+            <p className="text-center text-[12px] text-nx-text-muted mt-2 font-mono break-words">
               Pay {PAYEE_NAME} • ₹{currentPrice} • {UPI_ID}
             </p>
           </div>
@@ -408,13 +450,13 @@ const PayPage: React.FC = () => {
 
         {/* ── Pay by any UPI app ─────────────────────────────────── */}
         <div className="px-6 pt-4">
-          <button
+          <button type="button"
             onClick={openUpiIntent}
             className="w-full py-4 bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-700 hover:to-blue-700 text-white font-black rounded-2xl shadow-lg shadow-sky-500/25 flex items-center justify-center gap-2 transition transform hover:-translate-y-0.5 active:translate-y-0"
           >
             <Smartphone size={20} /> Pay by Any UPI App
           </button>
-          <p className="text-center text-[12px] text-slate-400 mt-2 font-medium">
+          <p className="text-center text-[12px] text-nx-text-muted mt-2 font-medium">
             {isMobileDevice ? 'Tap to open your preferred UPI app' : 'Mobile-only — scan the QR or copy the UPI ID on your phone'}
           </p>
 
@@ -428,14 +470,14 @@ const PayPage: React.FC = () => {
 
         {/* ── UPI ID + copy ──────────────────────────────────────── */}
         <div className="px-6 pt-4">
-          <label className="text-[12px] font-black text-slate-500 uppercase tracking-widest">UPI ID</label>
+          <label className="text-[12px] font-black text-nx-text0 uppercase tracking-widest">UPI ID</label>
           <div className="mt-1.5 flex items-center gap-2">
             <div className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 font-mono font-semibold truncate">
               {UPI_ID}
             </div>
-            <button
+            <button type="button"
               onClick={copyUpiId}
-              className="inline-flex items-center gap-1.5 px-4 py-3 bg-slate-800 hover:bg-slate-900 text-white text-xs font-black uppercase tracking-wide rounded-xl transition"
+              className="inline-flex items-center gap-1.5 px-4 py-3 bg-nx-raised hover:bg-nx-surface text-nx-text text-xs font-semibold tracking-wide rounded-xl transition"
               aria-label="Copy UPI ID"
             >
               {upiCopied ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
@@ -447,7 +489,9 @@ const PayPage: React.FC = () => {
         {/* ── Coupon (optional) ──────────────────────────────────── */}
         <div className="px-6 pt-4">
           <div className="flex gap-2">
-            <input
+            <label htmlFor="coupon-code" className="sr-only">Discount coupon code</label>
+            <input aria-label="Discount coupon (optional)"
+              id="coupon-code"
               type="text"
               value={couponCode}
               onChange={(e) => {
@@ -461,13 +505,13 @@ const PayPage: React.FC = () => {
                 setCouponError('');
               }}
               placeholder="Discount coupon (optional)"
-              className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-sky-400 font-mono uppercase"
+              className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-800 placeholder:text-nx-text-subtle focus:outline-none focus:border-sky-400 font-mono uppercase"
             />
             <button
               type="button"
               onClick={handleApplyCoupon}
               disabled={couponChecking}
-              className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 disabled:opacity-60 text-slate-700 text-xs font-black uppercase tracking-wide rounded-xl border border-slate-200 transition"
+              className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 disabled:opacity-60 text-slate-700 text-xs font-semibold tracking-wide rounded-xl border border-slate-200 transition"
             >
               {couponChecking ? 'Checking…' : 'Apply'}
             </button>
@@ -483,7 +527,7 @@ const PayPage: React.FC = () => {
               Referral Reward: 50% OFF unlocked! ({referralCount}/15 registered, {referralPaidCount}/5 paid)
             </p>
           ) : (
-            <p className="text-[12px] text-slate-400 font-medium mt-1">
+            <p className="text-[12px] text-nx-text-muted font-medium mt-1">
               Referral Progress: {referralCount}/15 registered, {referralPaidCount}/5 paid
             </p>
           )}
@@ -491,16 +535,16 @@ const PayPage: React.FC = () => {
 
         {/* ── How to pay ─────────────────────────────────────────── */}
         <div className="px-6 pt-5">
-          <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest">How to Pay</h3>
+          <h3 className="text-xs font-extrabold text-nx-text0 tracking-tight">How to Pay</h3>
           <ol className="mt-2 space-y-2">
             {HOW_TO_PAY.map((s) => (
               <li key={s.step} className="flex items-start gap-3">
-                <span className="w-6 h-6 rounded-full bg-sky-600 text-white text-[12px] font-black flex items-center justify-center shrink-0">
+                <span className="w-6 h-6 rounded-full bg-sky-600 text-nx-text text-[12px] font-black flex items-center justify-center shrink-0">
                   {s.step}
                 </span>
                 <div>
                   <p className="text-sm font-bold text-slate-800 leading-tight">{s.title}</p>
-                  <p className="text-[12px] text-slate-500">{s.desc}</p>
+                  <p className="text-[12px] text-nx-text0">{s.desc}</p>
                 </div>
               </li>
             ))}
@@ -512,7 +556,7 @@ const PayPage: React.FC = () => {
           <button
             type="submit"
             disabled={processing}
-            className="w-full py-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:from-slate-300 disabled:to-slate-300 disabled:text-slate-500 text-white font-black rounded-2xl shadow-lg shadow-emerald-500/20 transition text-sm uppercase tracking-widest flex items-center justify-center gap-2"
+            className="w-full py-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:from-slate-300 disabled:to-slate-300 disabled:text-nx-text0 text-white font-black rounded-2xl shadow-lg shadow-emerald-500/20 transition text-sm uppercase tracking-widest flex items-center justify-center gap-2"
           >
             {processing ? (
               <span className="inline-flex items-center gap-2">
@@ -529,7 +573,7 @@ const PayPage: React.FC = () => {
               </>
             )}
           </button>
-          <p className="text-center text-[12px] text-slate-400 mt-3 leading-relaxed">
+          <p className="text-center text-[12px] text-nx-text-muted mt-3 leading-relaxed">
             We never ask for UPI PIN, bank password, OTP or card details. Your certificate unlocks only
             after our team verifies the payment.
           </p>

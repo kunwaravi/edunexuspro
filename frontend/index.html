@@ -9,14 +9,37 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#0F172A" />
+    <meta name="theme-color" content="#0A0A23" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <!-- freeCodeCamp-style typeface (Lato + JetBrains Mono) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" />
-    
+    <!-- P6-004 — Theme pre-paint. Runs synchronously in <head> before first
+         paint so the saved/system palette is applied with no light/dark flash.
+         Mirrors the resolution logic in src/context/ThemeContext.tsx:
+         explicit localStorage choice wins; otherwise follow the OS
+         prefers-color-scheme (fallback dark). -->
+    <script>
+      (function () {
+        try {
+          var saved = null;
+          try { saved = localStorage.getItem('theme'); } catch (e) { saved = null; }
+          var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+          var mode = saved === 'light' || saved === 'dark' ? saved : (mq && !mq.matches ? 'light' : 'dark');
+          var root = document.documentElement;
+          root.classList.remove('light', 'dark');
+          root.classList.add(mode);
+          root.style.colorScheme = mode;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', mode === 'light' ? '#F5F6F7' : '#0A0A23');
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
+
+    <!-- Typography uses the Nexus Learning OS stack declared in src/index.css
+         (Inter / system-ui for UI, JetBrains Mono / ui-monospace for code).
+         No third-party font requests: the app renders with local/system faces. -->
+
     <!-- Primary SEO Metadata -->
     <title>EduNexus Pro</title>
     <meta name="description" content="Official Professional Certification Portal of EduNexus Pro. Industry-leading programs in Advanced C Programming, C++, IoT, and Embedded Systems." />

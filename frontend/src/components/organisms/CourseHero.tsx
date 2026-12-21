@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft, ChevronRight, GraduationCap, List } from 'lucide-react';
 import { useNavigate, Link } from 'react-router-dom';
+import BackButton from '../atoms/BackButton';
 
 interface CourseHeroProps {
   courseId: string | undefined;
@@ -40,15 +41,15 @@ const CourseHero: React.FC<CourseHeroProps> = ({
   };
 
   return (
-    <div className="space-y-3.5 border-b border-slate-850 pb-4">
+    <div className="space-y-3.5 border-b border-nx-border pb-4">
       {/* Breadcrumbs Navigation */}
-      <nav className="flex flex-wrap items-center gap-1.5 text-[12px] sm:text-[12px] font-black uppercase tracking-wider text-slate-500">
+      <nav className="flex flex-wrap items-center gap-1.5 text-[12px] sm:text-[12px] font-semibold text-nx-text0">
         <Link to="/dashboard" className="hover:text-blue-400 transition-colors">Dashboard</Link>
         <ChevronRight size={10} className="text-slate-800 shrink-0" />
-        <button
+        <button type="button"
           onClick={() => setViewState('course-home')}
           className={`hover:text-blue-400 transition-colors uppercase cursor-pointer truncate max-w-[130px] sm:max-w-[220px] md:max-w-[280px] ${
-            viewState === 'course-home' ? 'text-slate-400 font-bold' : ''
+            viewState === 'course-home' ? 'text-nx-text-muted font-bold' : ''
           }`}
         >
           {courseTitle}
@@ -56,7 +57,7 @@ const CourseHero: React.FC<CourseHeroProps> = ({
         {viewState !== 'course-home' && weekTitle && (
           <>
             <ChevronRight size={10} className="text-slate-800 shrink-0" />
-            <button
+            <button type="button"
               onClick={() => setViewState('module-home')}
               className={`hover:text-cyan-400 transition-colors uppercase cursor-pointer truncate max-w-[130px] sm:max-w-[220px] md:max-w-[280px] ${
                 viewState === 'module-home' ? 'text-cyan-400 font-bold' : ''
@@ -77,22 +78,22 @@ const CourseHero: React.FC<CourseHeroProps> = ({
       {/* Hero Control Row */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 flex-wrap">
-          <button
-            onClick={handleBack}
-            className="flex items-center gap-2 text-slate-400 hover:text-white transition text-[12px] sm:text-xs font-black uppercase tracking-widest bg-slate-900/50 hover:bg-slate-900 border border-slate-850 hover:border-slate-800 px-4 py-2.5 rounded-xl shadow-sm hover:shadow-[0_0_12px_rgba(59,130,246,0.08)] group cursor-pointer"
-          >
-            <ArrowLeft size={14} className="text-blue-500 group-hover:-translate-x-0.5 transition-transform" />
-            {viewState === 'topic-reader'
-              ? 'Back to Outline'
-              : viewState === 'module-home'
-                ? 'Back to Overview'
-                : 'Back to Dashboard'}
-          </button>
+          {viewState === 'course-home' ? (
+            <BackButton label="Back" className="border border-nx-border bg-nx-surface hover:bg-nx-raised px-4 py-2.5" />
+          ) : (
+            <button type="button"
+              onClick={handleBack}
+              className="flex items-center gap-2 text-nx-text-muted hover:text-nx-text transition text-[12px] sm:text-xs font-bold bg-nx-surface hover:bg-nx-surface border border-nx-border hover:border-nx-border px-4 py-2.5 rounded-xl shadow-sm group cursor-pointer"
+            >
+              <ArrowLeft size={14} className="text-nx-signal group-hover:-translate-x-0.5 transition-transform" />
+              {viewState === 'topic-reader' ? 'Back to Outline' : 'Back to Overview'}
+            </button>
+          )}
           {/* Mobile-only: reopen the collapsible course chapters sidebar */}
           {mobileView === 'content' && (
-            <button
+            <button type="button"
               onClick={onBackClick}
-              className="md:hidden flex items-center gap-2 text-cyan-400 hover:text-white transition text-[12px] font-black uppercase tracking-widest bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/20 hover:border-cyan-500/40 px-3 py-2.5 rounded-xl cursor-pointer"
+              className="md:hidden flex items-center gap-2 text-cyan-400 hover:text-nx-text transition text-[12px] font-bold bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/20 hover:border-cyan-500/40 px-3 py-2.5 rounded-xl cursor-pointer"
               aria-label="Open course chapters navigation"
             >
               <List size={14} className="text-cyan-400" /> Chapters
@@ -101,7 +102,7 @@ const CourseHero: React.FC<CourseHeroProps> = ({
         </div>
         <div className="flex items-center gap-2">
           <GraduationCap className="text-blue-400" size={16} />
-          <span className="text-[12px] uppercase tracking-widest text-slate-400 font-black bg-slate-900/60 px-3 py-1 rounded-full border border-slate-850 shadow-inner">
+          <span className="text-[12px] uppercase tracking-widest text-nx-text-muted font-black bg-nx-surface px-3 py-1 rounded-full border border-nx-border shadow-inner">
             {courseId} Track
           </span>
         </div>

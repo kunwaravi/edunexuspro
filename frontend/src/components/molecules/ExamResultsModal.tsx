@@ -4,7 +4,7 @@ import { X, CheckCircle, XCircle, RotateCcw, Award, Lock, ArrowLeft } from 'luci
 import Dialog from '../atoms/Dialog';
 
 /**
- * Exam Results Modal (issue #76) — freeCodeCamp-style exam-results-modal.
+ * Exam Results Modal (issue #76) — EduNexus exam results view.
  * Shown right after exam submission: animated score ring, pass/fail badge,
  * per-section breakdown (grouped by topic when available), and
  * certificate / retry actions using the #67 grade logic.
@@ -65,17 +65,17 @@ const ExamResultsModal: React.FC<ExamResultsModalProps> = ({
       closeOnBackdrop={false}
       backdropClassName="bg-black"
       backdropOpacity={0.75}
-      className="bg-slate-900 border-slate-700 rounded-2xl"
+      className="bg-nx-surface border-nx-border rounded-2xl"
     >
       {/* Header */}
-              <div className="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between shrink-0">
-                <span className="text-[12px] font-black uppercase tracking-widest text-slate-400">
+              <div className="px-5 py-3.5 border-b border-nx-border flex items-center justify-between shrink-0">
+                <span className="text-[12px] font-bold text-nx-text-muted">
                   Exam Results · {courseId}
                 </span>
-                <button
+                <button type="button"
                   onClick={onClose}
                   aria-label="Close exam results"
-                  className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-500 hover:text-white transition-colors"
+                  className="p-1.5 rounded-lg hover:bg-nx-raised text-nx-text0 hover:text-nx-text transition-colors"
                 >
                   <X size={16} />
                 </button>
@@ -99,7 +99,7 @@ const ExamResultsModal: React.FC<ExamResultsModalProps> = ({
                     </svg>
                     <div className="absolute inset-0 flex flex-col items-center justify-center">
                       <span className={`text-3xl font-black ${passed ? 'text-emerald-400' : 'text-red-400'}`}>{score}%</span>
-                      <span className="text-[12px] font-black uppercase tracking-widest text-slate-500">Pass: {passingScore}%</span>
+                      <span className="text-[12px] font-bold text-nx-text0">Pass: {passingScore}%</span>
                     </div>
                   </div>
 
@@ -107,7 +107,7 @@ const ExamResultsModal: React.FC<ExamResultsModalProps> = ({
                     initial={{ scale: 0, rotate: -20 }}
                     animate={{ scale: 1, rotate: 0 }}
                     transition={{ type: 'spring', damping: 12, stiffness: 200, delay: 0.4 }}
-                    className={`mt-4 inline-flex items-center gap-2 px-4 py-1.5 rounded-full border font-black uppercase tracking-widest text-xs ${
+                    className={`mt-4 inline-flex items-center gap-2 px-4 py-1.5 rounded-full border font-bold text-xs ${
                       passed
                         ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
                         : 'bg-red-500/15 border-red-500/40 text-red-300'
@@ -117,7 +117,7 @@ const ExamResultsModal: React.FC<ExamResultsModalProps> = ({
                     {passed ? 'Passed' : 'Failed'}
                   </motion.div>
 
-                  <p className="text-xs text-slate-500 mt-3 leading-relaxed max-w-sm">
+                  <p className="text-xs text-nx-text0 mt-3 leading-relaxed max-w-sm">
                     {passed
                       ? courseCompleted
                         ? 'Outstanding! Your course is complete — your certificate is ready.'
@@ -129,7 +129,7 @@ const ExamResultsModal: React.FC<ExamResultsModalProps> = ({
                 {/* Actions */}
                 <div className="mt-6 flex flex-wrap gap-3 justify-center">
                   {passed && courseCompleted && (
-                    <button
+                    <button type="button"
                       onClick={onViewCertificate}
                       className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-bold rounded-xl shadow-lg shadow-emerald-500/20 transition text-sm"
                     >
@@ -137,21 +137,21 @@ const ExamResultsModal: React.FC<ExamResultsModalProps> = ({
                     </button>
                   )}
                   {passed && !courseCompleted && (
-                    <span className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-300 text-[12px] font-black uppercase tracking-widest">
+                    <span className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-300 text-[12px] font-bold">
                       <Lock size={13} /> Certificate Locked · Complete all weeks
                     </span>
                   )}
                   {!passed && (
-                    <button
+                    <button type="button"
                       onClick={onRetry}
                       className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white font-bold rounded-xl shadow-lg transition text-sm"
                     >
                       <RotateCcw size={16} /> Retry Exam
                     </button>
                   )}
-                  <button
+                  <button type="button"
                     onClick={onReturn}
-                    className="flex items-center gap-2 px-5 py-2.5 bg-slate-850 hover:bg-slate-800 border border-slate-700 rounded-xl font-bold transition text-sm text-slate-300"
+                    className="flex items-center gap-2 px-5 py-2.5 bg-nx-raised hover:bg-nx-raised border border-nx-border rounded-xl font-bold transition text-sm text-nx-text"
                   >
                     <ArrowLeft size={16} /> Return to Course
                   </button>
@@ -160,11 +160,11 @@ const ExamResultsModal: React.FC<ExamResultsModalProps> = ({
                 {/* Per-section breakdown */}
                 {sections.length > 0 && (
                   <div className="mt-7 space-y-3">
-                    <h4 className="text-[12px] font-black uppercase tracking-widest text-slate-400">Section Breakdown</h4>
+                    <h4 className="text-[12px] font-bold text-nx-text-muted">Section Breakdown</h4>
                     {sections.map((section) => (
-                      <div key={section.title} className="rounded-xl border border-slate-800 bg-slate-900/40 overflow-hidden">
-                        <div className="px-4 py-2.5 flex items-center justify-between border-b border-slate-800/70">
-                          <span className="text-xs font-bold text-slate-200">{section.title}</span>
+                      <div key={section.title} className="rounded-xl border border-nx-border bg-nx-surface overflow-hidden">
+                        <div className="px-4 py-2.5 flex items-center justify-between border-b border-nx-border">
+                          <span className="text-xs font-bold text-nx-text">{section.title}</span>
                           <span className={`text-[12px] font-black ${section.correct === section.total ? 'text-emerald-400' : 'text-amber-400'}`}>
                             {section.correct}/{section.total} correct
                           </span>
@@ -178,10 +178,15 @@ const ExamResultsModal: React.FC<ExamResultsModalProps> = ({
                                 <XCircle size={14} className="text-red-400 shrink-0 mt-0.5" />
                               )}
                               <div className="min-w-0 flex-1">
-                                <p className="text-[12px] text-slate-300 font-semibold leading-snug">{item.text}</p>
+                                <p className="text-[12px] text-nx-text font-semibold leading-snug">{item.text}</p>
                                 {!item.isCorrect && (
-                                  <p className="text-[12px] text-slate-500 mt-0.5">
+                                  <p className="text-[12px] text-nx-text0 mt-0.5">
                                     Your answer: <span className="text-red-400 font-bold">{item.userAnswer || '—'}</span> · Correct: <span className="text-emerald-400 font-bold">{item.correctAnswer}</span>
+                                  </p>
+                                )}
+                                {item.explanation && (
+                                  <p className="text-[12px] text-cyan-300/80 mt-1 leading-relaxed">
+                                    <span className="font-semibold text-cyan-400">Explanation:</span> {item.explanation}
                                   </p>
                                 )}
                               </div>

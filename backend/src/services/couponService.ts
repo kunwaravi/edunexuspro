@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import prisma from '../lib/prisma';
 import { getReferralStats } from './authService';
+import { getCertificateFee } from '../lib/certificatePaymentRules';
 
 /**
  * Diwali offer coupon support (2026-10-28).
@@ -119,7 +120,7 @@ export const quoteCoupon = async (
     };
   }
 
-  const basePrice = course.price;
+  const basePrice = getCertificateFee(course);
 
   // Referral reward is capped at 50% (issue #68). The best discount wins.
   const user = await prisma.user.findUnique({ where: { id: userId } });
@@ -258,8 +259,9 @@ export const claimCoupon = async (
 };
 
 /** Mark a coupon as successfully redeemed after admin verification. */
-export const consumeCouponForPayment = async (paymentId: string) => {
-  await prisma.couponRedemption.updateMany({
+export const consumeCouponForPayment = async (paymentId: string, tx?: any) => {
+  const db = tx || prisma;
+  await db.couponRedemption.updateMany({
     where: { paymentId, status: 'RESERVED' },
     data: { status: 'CONSUMED', resolvedAt: new Date() },
   });

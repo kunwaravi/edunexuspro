@@ -2,7 +2,7 @@ import React from 'react';
 import { Check, Lock } from 'lucide-react';
 
 /**
- * Visual interactive progress map (issue #73) — freeCodeCamp Map style.
+ * Visual interactive progress map (issue #73) — original EduNexus map view.
  * Renders course modules as nodes in a responsive grid:
  *   completed (emerald check) → unlocked (clickable cyan) → locked (gray lock)
  * Uses the corrected total-modules progress math from the backend.
@@ -27,16 +27,16 @@ const ProgressMap: React.FC<ProgressMapProps> = ({
   const pct = Math.min(Math.round((currentWeek / total) * 100), 100);
 
   return (
-    <div className="p-3 bg-slate-900/40 border border-slate-800 rounded-2xl space-y-3">
+    <div className="p-3 bg-nx-surface border border-nx-border rounded-2xl space-y-3">
       {/* Progress bar (corrected math — issue #70) */}
       <div>
         <div className="flex items-center justify-between mb-1.5">
-          <span className="text-[12px] font-black text-slate-400 uppercase tracking-widest">
+          <span className="text-[12px] font-black text-nx-text-muted uppercase tracking-widest">
             Learning Progress Map
           </span>
           <span className="text-[12px] font-bold text-cyan-400">{pct}%</span>
         </div>
-        <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+        <div className="h-1.5 bg-nx-raised rounded-full overflow-hidden">
           <div
             className="h-full bg-gradient-to-r from-cyan-500 to-emerald-500 rounded-full transition-all duration-700"
             style={{ width: `${pct}%` }}
@@ -52,7 +52,7 @@ const ProgressMap: React.FC<ProgressMapProps> = ({
           const isActive = index === activeWeekIndex;
 
           return (
-            <button
+            <button type="button"
               key={week.week}
               disabled={!isUnlocked}
               onClick={() => {
@@ -69,7 +69,7 @@ const ProgressMap: React.FC<ProgressMapProps> = ({
               {index < weeks.length - 1 && (
                 <span
                   className={`absolute top-3 left-1/2 w-full h-px ${
-                    index < currentWeek ? 'bg-emerald-500/50' : 'bg-slate-800'
+                    index < currentWeek ? 'bg-emerald-500/50' : 'bg-nx-raised'
                   }`}
                   style={{ transform: 'translateX(50%)' }}
                 />
@@ -82,8 +82,8 @@ const ProgressMap: React.FC<ProgressMapProps> = ({
                     : isActive
                       ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300 ring-2 ring-cyan-500/30 scale-110'
                       : isUnlocked
-                        ? 'bg-slate-800/60 border-slate-600 text-slate-300 group-hover:border-cyan-500 group-hover:text-cyan-400'
-                        : 'bg-slate-950/40 border-slate-800 text-slate-600'
+                        ? 'bg-nx-raised border-nx-border-strong text-nx-text group-hover:border-cyan-500 group-hover:text-cyan-400'
+                        : 'bg-nx-raised border-nx-border text-nx-text-subtle'
                 }`}
               >
                 {isCompleted ? (
@@ -96,8 +96,8 @@ const ProgressMap: React.FC<ProgressMapProps> = ({
               </span>
 
               <span
-                className={`text-[12px] font-bold uppercase tracking-wider max-w-full truncate ${
-                  isUnlocked ? 'text-slate-500' : 'text-slate-700'
+                className={`text-[12px] font-semibold max-w-full truncate ${
+                  isUnlocked ? 'text-nx-text0' : 'text-slate-700'
                 }`}
               >
                 Ch {week.week}

@@ -1,17 +1,26 @@
 import prisma from '../lib/prisma';
+import {
+  computeUtcStreak,
+  isSameUtcDay,
+  startOfUtcDay,
+  utcDayKey,
+} from '../lib/practiceRules';
+import { awardPointsWithClient } from './pointsService';
 
 /**
- * Daily Coding Challenge + streak tracking (issue #74).
+ * Daily Coding Challenge + streak tracking (issue #74, fixed in P3-005).
  *
- * - One deterministic practice question per day (rotated by date).
- * - Streak semantics (using User.streak + User.lastActiveAt as the last active date):
- *     last active == yesterday → streak+1
- *     last active == today     → unchanged (already active today)
- *     otherwise                → reset to 1
+ * - One deterministic practice question per day (rotated by UTC date).
+ * - Streak only advances on a CORRECT answer (wrong answers award no points
+ *   and must not increment the streak).
+ * - Streak semantics (User.streak + User.lastActiveAt):
+ *     last active == today (UTC)     → unchanged
+ *     last active == yesterday (UTC) → streak + 1
+ *     otherwise                      → reset to 1
  * - Bonus XP every 7-day streak milestone.
  */
 
-const dayKey = (d: Date = new Date()): string => d.toISOString().slice(0, 10); // YYYY-MM-DD UTC
+const BONUS_XP = 50;
 
 const hashString = (s: string): number => {
   let h = 0;
@@ -21,24 +30,11 @@ const hashString = (s: string): number => {
   return h;
 };
 
-const startOfDay = (d: Date): Date => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-const isSameDay = (a: Date, b: Date): boolean => a.toDateString() === b.toDateString();
+/** Backward-compatible alias (tests/imports may reference computeStreak). */
+export const computeStreak = (streak: number, lastActiveAt: Date | null, now: Date = new Date()): number =>
+  computeUtcStreak(streak, lastActiveAt, now);
 
-/** Compute the streak that applies today given the stored streak + last active date. */
-export const computeStreak = (streak: number, lastActiveAt: Date | null): number => {
-  const today = startOfDay(new Date());
-  if (!lastActiveAt) return 1;
-  const last = startOfDay(lastActiveAt);
-  if (isSameDay(last, today)) return Math.max(streak, 1); // already active today
-  const yesterday = new Date(today);
-  yesterday.setDate(today.getDate() - 1);
-  if (isSameDay(last, yesterday)) return streak + 1; // consecutive day
-  return 1; // missed a day → reset
-};
-
-const BONUS_XP = 50;
-
-export const getDailyChallenge = async (userId: number) => {
+export const getDailyChallenge = async (userId: number, now: Date = new Date()) => {
   const [total, user] = await Promise.all([
     prisma.practiceQuestion.count(),
     prisma.user.findUnique({ where: { id: userId }, select: { streak: true, lastActiveAt: true } })
@@ -46,13 +42,13 @@ export const getDailyChallenge = async (userId: number) => {
 
   if (total === 0 || !user) return null;
 
-  const date = dayKey();
+  const date = utcDayKey(now);
   const idx = hashString(date) % total;
   const question = await prisma.practiceQuestion.findFirst({ skip: idx, take: 1 });
   if (!question) return null;
 
-  const streak = computeStreak(user.streak, user.lastActiveAt);
-  const solvedToday = user.lastActiveAt ? isSameDay(user.lastActiveAt, new Date()) : false;
+  const streak = computeUtcStreak(user.streak, user.lastActiveAt, now);
+  const solvedToday = user.lastActiveAt ? isSameUtcDay(user.lastActiveAt, now) : false;
 
   const { correctAnswer, explanation, ...safe } = question;
   return {
@@ -64,23 +60,26 @@ export const getDailyChallenge = async (userId: number) => {
   };
 };
 
-export const submitDailyChallenge = async (userId: number, answer: string) => {
-  const daily = await getDailyChallenge(userId);
+const alreadySolvedResponse = (streak: number) => ({
+  correct: false,
+  alreadySolved: true,
+  streak,
+  milestone: false,
+  bonusXp: 0,
+  pointsEarned: 0,
+  correctAnswer: '',
+  explanation: ''
+});
+
+export const submitDailyChallenge = async (
+  userId: number,
+  answer: string,
+  now: Date = new Date()
+) => {
+  const daily = await getDailyChallenge(userId, now);
   if (!daily) return null;
 
-  // Prevent repeat submissions farming XP (already graded today → no-op)
-  if (daily.solvedToday) {
-    return {
-      correct: false,
-      alreadySolved: true,
-      streak: daily.streak,
-      milestone: false,
-      bonusXp: 0,
-      pointsEarned: 0,
-      correctAnswer: '',
-      explanation: ''
-    };
-  }
+  if (daily.solvedToday) return alreadySolvedResponse(daily.streak);
 
   const question = await prisma.practiceQuestion.findUnique({
     where: { id: daily.question.id },
@@ -96,46 +95,57 @@ export const submitDailyChallenge = async (userId: number, answer: string) => {
   });
   if (!user) return null;
 
-  const newStreak = computeStreak(user.streak, user.lastActiveAt);
-  const milestone = newStreak > 0 && newStreak % 7 === 0;
-  const bonusXp = milestone && correct ? BONUS_XP : 0;
-  const pointsEarned = correct ? 10 + bonusXp : 0;
+  const currentStreak = computeUtcStreak(user.streak, user.lastActiveAt, now);
 
-  // Atomically claim today's reward. The updateMany WHERE guard means only one
-  // concurrent request can win — lastActiveAt must still be before today — so a
-  // losing parallel request (count === 0) is treated as already-solved and can
-  // never double-award XP.
-  const claim = await prisma.user.updateMany({
-    where: {
-      id: userId,
-      OR: [
-        { lastActiveAt: null },
-        { lastActiveAt: { lt: startOfDay(new Date()) } }
-      ]
-    },
-    data: {
-      streak: newStreak,
-      lastActiveAt: new Date(),
-      points: user.points + pointsEarned
-    }
-  });
-
-  if (claim.count === 0) {
+  // Wrong answer: no streak advance, no points, no daily completion — the
+  // student can study the explanation and try again.
+  if (!correct) {
     return {
       correct: false,
-      alreadySolved: true,
-      streak: newStreak,
+      streak: currentStreak,
       milestone: false,
       bonusXp: 0,
       pointsEarned: 0,
-      correctAnswer: '',
-      explanation: ''
+      correctAnswer: question.correctAnswer,
+      explanation: question.explanation
     };
   }
 
+  const milestone = currentStreak > 0 && currentStreak % 7 === 0;
+  const bonusXp = milestone ? BONUS_XP : 0;
+  const pointsEarned = 10 + bonusXp;
+
+  // Atomically claim today's reward. The updateMany WHERE guard means only one
+  // concurrent request can win — lastActiveAt must still be before today (UTC).
+  const claimed = await prisma.$transaction(async (tx) => {
+    const claim = await tx.user.updateMany({
+      where: {
+        id: userId,
+        OR: [
+          { lastActiveAt: null },
+          { lastActiveAt: { lt: startOfUtcDay(now) } }
+        ]
+      },
+      data: {
+        streak: currentStreak,
+        lastActiveAt: now,
+      }
+    });
+    if (claim.count === 0) return false;
+    await awardPointsWithClient(tx, {
+      userId,
+      points: pointsEarned,
+      sourceType: 'daily_challenge',
+      sourceId: utcDayKey(now),
+    });
+    return true;
+  });
+
+  if (!claimed) return alreadySolvedResponse(currentStreak);
+
   return {
-    correct,
-    streak: newStreak,
+    correct: true,
+    streak: currentStreak,
     milestone,
     bonusXp,
     pointsEarned,

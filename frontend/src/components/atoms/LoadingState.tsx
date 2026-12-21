@@ -27,7 +27,7 @@ const LoadingState: React.FC<LoadingStateProps> = ({
       <div className={`space-y-3 animate-pulse ${className}`} role="status" aria-live="polite" aria-busy="true">
         <span className="sr-only">{label}</span>
         {Array.from({ length: rows }).map((_, i) => (
-          <div key={i} className="h-20 bg-slate-800/60 rounded-2xl border border-slate-850" />
+          <div key={i} className="h-20 bg-nx-raised rounded-2xl border border-nx-border" />
         ))}
       </div>
     );
@@ -41,7 +41,7 @@ const LoadingState: React.FC<LoadingStateProps> = ({
       aria-busy="true"
     >
       <Spinner size="lg" />
-      <p className="text-slate-500 text-xs font-bold uppercase tracking-widest">{label}</p>
+      <p className="text-nx-text0 text-xs font-semibold">{label}</p>
     </div>
   );
 };

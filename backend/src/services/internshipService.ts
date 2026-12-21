@@ -2,6 +2,19 @@ import { Prisma } from '@prisma/client';
 import prisma from '../lib/prisma';
 import { AppError, notFoundTo404 } from '../middleware/errorHandler';
 import { sendInternshipResponseEmail } from './emailService';
+import { notify } from './notificationService';
+import {
+  validateProgramInput,
+  validateInternshipRecordInput,
+  validateDateRange,
+  parseDateInput,
+  eligibilityFlagError,
+  certificateReadinessError,
+  buildInternshipFromApplication,
+  programDeleteError,
+  type ProgramInput,
+  type RecordInput,
+} from '../lib/internshipRules';
 
 /**
  * Application workflow states. Strings (not a Prisma enum), matching the
@@ -229,17 +242,143 @@ export const updateApplicationStatus = async (
     );
   }
 
-  return await notFoundTo404(
+  const updated = await notFoundTo404(
     prisma.internshipApplication.update({
       where: { id },
       data: {
         status,
         ...(adminResponse !== undefined ? { adminResponse } : {})
       },
-      include: { program: { select: PROGRAM_SUMMARY_FIELDS } }
+      include: { program: { select: { ...PROGRAM_SUMMARY_FIELDS, categorySlug: true } } }
     }),
     `Internship application ${id} not found`
   );
+
+  // P5-005 alignment: approving an application opens its linked internship
+  // record (status SELECTED) so the admin record / certificate pipeline is
+  // already connected. Idempotent via Internship.applicationId UNIQUE.
+  if (status === 'APPROVED') {
+    await ensureInternshipRecordForApplication(updated);
+  }
+
+  return updated;
+};
+
+/**
+ * Create (or reuse) the Internship record linked to an APPROVED application.
+ * Never duplicates: one application maps to at most one record.
+ */
+export const ensureInternshipRecordForApplication = async (application: {
+  id: number;
+  userId: number;
+  programId: number;
+  program: { id: number; title: string; categorySlug: string | null; duration: string };
+}) => {
+  const existing = await prisma.internship.findUnique({ where: { applicationId: application.id } });
+  if (existing) return existing;
+
+  const data = buildInternshipFromApplication(application, application.program);
+  try {
+    return await prisma.internship.create({ data });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      const raced = await prisma.internship.findUnique({ where: { applicationId: application.id } });
+      if (raced) return raced;
+    }
+    throw err;
+  }
+};
+
+// --- Admin CRUD: internship programs (P5-005) -----------------------------
+
+export const listProgramsAdmin = async () => {
+  return await prisma.internshipProgram.findMany({
+    include: {
+      _count: { select: { applications: true, internships: true } },
+    },
+    orderBy: [{ isOpen: 'desc' }, { createdAt: 'asc' }],
+  });
+};
+
+export const createProgram = async (input: ProgramInput) => {
+  const checked = validateProgramInput(input, { partial: false });
+  if (!checked.ok || !checked.value) {
+    throw new AppError(checked.errors.join(' '), 400);
+  }
+  const v = checked.value;
+  try {
+    return await prisma.internshipProgram.create({
+      data: {
+        slug: v.slug,
+        title: v.title,
+        description: v.description,
+        categorySlug: v.categorySlug,
+        duration: v.duration,
+        mode: v.mode,
+        isOpen: v.isOpen ?? true,
+      },
+      include: { _count: { select: { applications: true, internships: true } } },
+    });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      throw new AppError(`An internship program with slug "${v.slug}" already exists.`, 409);
+    }
+    throw err;
+  }
+};
+
+export const updateProgram = async (id: number, input: ProgramInput) => {
+  const existing = await prisma.internshipProgram.findUnique({ where: { id } });
+  if (!existing) throw new AppError(`Internship program ${id} not found`, 404);
+
+  const checked = validateProgramInput(input, { partial: true });
+  if (!checked.ok || !checked.value) {
+    throw new AppError(checked.errors.join(' '), 400);
+  }
+  const v = checked.value;
+
+  try {
+    return await prisma.internshipProgram.update({
+      where: { id },
+      data: {
+        ...(v.slug !== undefined && { slug: v.slug }),
+        ...(v.title !== undefined && { title: v.title }),
+        ...(v.description !== undefined && { description: v.description }),
+        ...(v.categorySlug !== undefined && { categorySlug: v.categorySlug }),
+        ...(v.duration !== undefined && { duration: v.duration }),
+        ...(v.mode !== undefined && { mode: v.mode }),
+        ...(v.isOpen !== undefined && { isOpen: v.isOpen }),
+      },
+      include: { _count: { select: { applications: true, internships: true } } },
+    });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      throw new AppError(`An internship program with slug "${v.slug}" already exists.`, 409);
+    }
+    throw err;
+  }
+};
+
+export const deleteProgram = async (id: number) => {
+  const existing = await prisma.internshipProgram.findUnique({
+    where: { id },
+    include: { _count: { select: { applications: true, internships: true } } },
+  });
+  if (!existing) throw new AppError(`Internship program ${id} not found`, 404);
+
+  const err = programDeleteError(existing._count.applications, existing._count.internships);
+  if (err) throw new AppError(err, 409);
+
+  try {
+    await prisma.internshipProgram.delete({ where: { id } });
+  } catch (e) {
+    // FK restrict race (application added between count and delete).
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2003') {
+      throw new AppError('This program now has linked applications. Close it instead of deleting.', 409);
+    }
+    throw e;
+  }
+  return { success: true };
 };
 
 export interface RespondResult {
@@ -279,7 +418,7 @@ export const respondToApplication = async (
         respondedBy: adminUserId,
         responseEmailStatus: 'NOT_SENT'
       },
-      include: { program: { select: PROGRAM_SUMMARY_FIELDS } }
+      include: { program: { select: { ...PROGRAM_SUMMARY_FIELDS, categorySlug: true } } }
     }),
     `Internship application ${id} not found`
   );
@@ -305,7 +444,7 @@ export const respondToApplication = async (
     prisma.internshipApplication.update({
       where: { id },
       data: { responseEmailStatus },
-      include: { program: { select: PROGRAM_SUMMARY_FIELDS } }
+      include: { program: { select: { ...PROGRAM_SUMMARY_FIELDS, categorySlug: true } } }
     }),
     `Internship application ${id} not found`
   );
@@ -374,6 +513,7 @@ interface InternshipCreateData {
   completionNotes?: string | null;
   remarks?: string | null;
   status?: InternshipStatus;
+  certificateEligible?: boolean;
 }
 
 export class InternshipService {
@@ -475,6 +615,13 @@ export class InternshipService {
   }
 
   static async create(data: InternshipCreateData, resolve: { userId?: number; email?: string }) {
+    // P5-005: validate the record payload + ownership before touching the DB.
+    const checked = validateInternshipRecordInput(
+      { ...(data as RecordInput), userId: resolve.userId ?? null, email: resolve.email ?? null },
+      { partial: false }
+    );
+    if (!checked.ok) throw new AppError(checked.errors.join(' '), 400);
+
     let userId = resolve.userId;
     if (!userId && resolve.email) {
       const user = await prisma.user.findUnique({ where: { email: resolve.email } });
@@ -482,6 +629,10 @@ export class InternshipService {
       userId = user.id;
     }
     if (!userId) throw new AppError('userId or email is required.', 400);
+
+    // Give an explicit, honest 404 instead of a raw FK constraint error.
+    const owner = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+    if (!owner) throw new AppError('No registered user matches that userId.', 404);
 
     // Spec: duplicate guard on (userId, programTitle, startDate, endDate) — a candidate may
     // re-sit the same program/domain in a later session, so dates disambiguate. Null date
@@ -523,6 +674,27 @@ export class InternshipService {
 
   static async update(id: string, data: Partial<InternshipCreateData>, opts: { confirm?: boolean } = {}) {
     const existing = await this.getById(id);
+
+    // P5-005: validate the partial payload against the same rules as create.
+    const checked = validateInternshipRecordInput(data as RecordInput, { partial: true });
+    if (!checked.ok) throw new AppError(checked.errors.join(' '), 400);
+
+    // Cross-field checks against the merged record state.
+    const nextStatus = data.status ?? existing.status;
+    const nextEligible = data.certificateEligible ?? existing.certificateEligible;
+    if (data.status !== undefined || data.certificateEligible !== undefined) {
+      const eligibilityErr = eligibilityFlagError(nextEligible, nextStatus);
+      if (eligibilityErr) throw new AppError(eligibilityErr, 400);
+    }
+
+    const nextStart = data.startDate !== undefined ? parseDateInput(data.startDate) : existing.startDate;
+    const nextEnd = data.endDate !== undefined ? parseDateInput(data.endDate) : existing.endDate;
+    if (nextStart === undefined || nextEnd === undefined) {
+      throw new AppError('Start date and end date must be valid dates.', 400);
+    }
+    const rangeErr = validateDateRange(nextStart, nextEnd);
+    if (rangeErr) throw new AppError(rangeErr, 400);
+
     const certIssued = Boolean(existing.certificate);
 
     if (certIssued && !opts.confirm) {

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import BackButton from '../components/atoms/BackButton';
 import api from '../api';
 import { useAuth } from '../context/AuthContext';
 import FormField from '../components/molecules/FormField';
 import LoadingState from '../components/atoms/LoadingState';
 import ErrorState from '../components/atoms/ErrorState';
-import { ArrowLeft, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 import {
   formatInternshipDate,
   type InternshipApplyPayload,
@@ -236,26 +237,21 @@ const InternshipApply = () => {
   const programClosed = program ? !program.isOpen : false;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-nx-bg text-nx-text py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-2xl mx-auto space-y-8">
-        <Link
-          to={slug ? `/internship/${slug}` : '/internship'}
-          className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400 hover:text-blue-400 transition rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
-        >
-          <ArrowLeft size={16} aria-hidden="true" /> Back to program
-        </Link>
+        <BackButton />
 
         {loadingProgram && !program ? (
           <LoadingState label="Loading application form…" variant="skeleton" rows={5} />
         ) : programNotFound ? (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-10 text-center space-y-4">
-            <h1 className="text-lg font-bold text-white">Program not found</h1>
-            <p className="text-slate-400 text-sm">
+          <div className="rounded-2xl border border-nx-border bg-nx-surface p-10 text-center space-y-4">
+            <h1 className="text-lg font-bold text-nx-text">Program not found</h1>
+            <p className="text-nx-text-muted text-sm">
               No internship program matches “{slug}”, so there is nothing to apply to.
             </p>
             <Link
               to="/internship"
-              className="inline-block px-5 py-2.5 rounded-xl border border-slate-700 text-slate-300 text-xs font-black uppercase tracking-widest hover:border-slate-500 transition-colors"
+              className="inline-block px-5 py-2.5 rounded-xl border border-nx-border text-nx-text text-xs font-bold hover:border-nx-border-strong transition-colors"
             >
               View all programs
             </Link>
@@ -272,65 +268,65 @@ const InternshipApply = () => {
           <div className="rounded-3xl border border-emerald-900/50 bg-emerald-950/20 p-6 sm:p-10 space-y-6 text-center">
             <CheckCircle2 className="mx-auto text-emerald-400" size={40} aria-hidden="true" />
             <div className="space-y-2">
-              <h1 className="text-2xl font-extrabold text-white">Application submitted</h1>
-              <p className="text-slate-300 text-sm leading-relaxed">
-                Your application for <strong className="text-white">{submitted.program?.title || program?.title}</strong> has
-                been received and is now marked <strong className="text-white">Pending</strong> review.
+              <h1 className="text-2xl font-extrabold text-nx-text">Application submitted</h1>
+              <p className="text-nx-text text-sm leading-relaxed">
+                Your application for <strong className="text-nx-text">{submitted.program?.title || program?.title}</strong> has
+                been received and is now marked <strong className="text-nx-text">Pending</strong> review.
               </p>
             </div>
 
-            <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-5 space-y-1">
-              <p className="text-[12px] font-black uppercase tracking-widest text-slate-500">
+            <div className="rounded-2xl border border-nx-border bg-nx-raised p-5 space-y-1">
+              <p className="text-[12px] font-bold text-nx-text0">
                 Your application code
               </p>
               <p className="font-mono text-xl font-bold text-emerald-300 break-all">
                 {submitted.applicationCode}
               </p>
-              <p className="text-[12px] text-slate-500">Keep this code for any follow-up.</p>
+              <p className="text-[12px] text-nx-text0">Keep this code for any follow-up.</p>
             </div>
 
             <dl className="grid sm:grid-cols-2 gap-4 text-left text-xs">
-              <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-3">
-                <dt className="text-slate-500 font-bold uppercase tracking-wider text-[12px]">Submitted on</dt>
-                <dd className="text-slate-200 mt-1">{formatInternshipDate(submitted.createdAt)}</dd>
+              <div className="rounded-xl border border-nx-border bg-nx-surface p-3">
+                <dt className="text-nx-text0 font-semibold text-[12px]">Submitted on</dt>
+                <dd className="text-nx-text mt-1">{formatInternshipDate(submitted.createdAt)}</dd>
               </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-3">
-                <dt className="text-slate-500 font-bold uppercase tracking-wider text-[12px]">Contact email</dt>
-                <dd className="text-slate-200 mt-1 break-all">{submitted.email}</dd>
+              <div className="rounded-xl border border-nx-border bg-nx-surface p-3">
+                <dt className="text-nx-text0 font-semibold text-[12px]">Contact email</dt>
+                <dd className="text-nx-text mt-1 break-all">{submitted.email}</dd>
               </div>
             </dl>
 
-            <p className="text-slate-400 text-xs leading-relaxed">
-              Track the status and any admin response under <strong className="text-slate-200">My Internship Applications</strong> on
+            <p className="text-nx-text-muted text-xs leading-relaxed">
+              Track the status and any admin response under <strong className="text-nx-text">My Internship Applications</strong> on
               your dashboard.
             </p>
 
             <div className="flex flex-wrap justify-center gap-3">
               <Link
                 to="/dashboard"
-                className="inline-block px-6 py-3 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-800 text-white text-sm font-black uppercase tracking-widest shadow-lg shadow-blue-600/20 hover:shadow-blue-600/40 transition-all"
+                className="inline-block px-6 py-3 rounded-xl bg-nx-accent hover:bg-nx-accent-strong text-nx-on-accent text-sm font-bold shadow-lg shadow-blue-600/20 hover:shadow-blue-600/40 transition-all"
               >
                 Go to My Applications
               </Link>
               <Link
                 to="/internship"
-                className="inline-block px-6 py-3 rounded-xl border border-slate-700 text-slate-300 text-sm font-black uppercase tracking-widest hover:border-slate-500 transition-colors"
+                className="inline-block px-6 py-3 rounded-xl border border-nx-border text-nx-text text-sm font-bold hover:border-nx-border-strong transition-colors"
               >
                 Browse more programs
               </Link>
             </div>
           </div>
         ) : programClosed ? (
-          <div className="rounded-3xl border border-slate-800 bg-slate-900/40 p-10 text-center space-y-4">
+          <div className="rounded-3xl border border-nx-border bg-nx-surface p-10 text-center space-y-4">
             <AlertTriangle className="mx-auto text-amber-400" size={32} aria-hidden="true" />
-            <h1 className="text-lg font-bold text-white">Applications are closed</h1>
-            <p className="text-slate-400 text-sm leading-relaxed">
+            <h1 className="text-lg font-bold text-nx-text">Applications are closed</h1>
+            <p className="text-nx-text-muted text-sm leading-relaxed">
               “{program?.title}” is not accepting new applications at the moment. Any application you
               already submitted is unaffected and still appears on your dashboard.
             </p>
             <Link
               to="/internship"
-              className="inline-block px-5 py-2.5 rounded-xl border border-slate-700 text-slate-300 text-xs font-black uppercase tracking-widest hover:border-slate-500 transition-colors"
+              className="inline-block px-5 py-2.5 rounded-xl border border-nx-border text-nx-text text-xs font-bold hover:border-nx-border-strong transition-colors"
             >
               View open programs
             </Link>
@@ -338,10 +334,10 @@ const InternshipApply = () => {
         ) : (
           <>
             <header className="space-y-3">
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-nx-text">
                 Apply for this internship
               </h1>
-              <p className="text-slate-400 text-sm leading-relaxed">
+              <p className="text-nx-text-muted text-sm leading-relaxed">
                 Fields marked <span aria-hidden="true">*</span> are required. Your application is tied
                 to your EduNexus Pro account — there is nothing to upload and no payment involved.
               </p>
@@ -358,10 +354,10 @@ const InternshipApply = () => {
                     ? 'This program is not accepting applications'
                     : 'You already have an active application'}
                 </p>
-                <p className="text-slate-300 text-xs leading-relaxed">{conflict}</p>
+                <p className="text-nx-text text-xs leading-relaxed">{conflict}</p>
                 <Link
                   to="/dashboard"
-                  className="inline-block text-xs font-black uppercase tracking-wider text-amber-300 hover:text-amber-200 transition-colors"
+                  className="inline-block text-xs font-semibold text-amber-300 hover:text-amber-200 transition-colors"
                 >
                   View my applications →
                 </Link>
@@ -376,7 +372,7 @@ const InternshipApply = () => {
                 <AlertTriangle size={18} className="text-red-400 shrink-0 mt-0.5" aria-hidden="true" />
                 <div className="space-y-1">
                   <p className="text-sm font-bold text-red-300">Application not submitted</p>
-                  <p className="text-slate-300 text-xs leading-relaxed">{formError}</p>
+                  <p className="text-nx-text text-xs leading-relaxed">{formError}</p>
                 </div>
               </div>
             )}
@@ -384,7 +380,7 @@ const InternshipApply = () => {
             <form
               onSubmit={handleSubmit}
               noValidate
-              className="rounded-3xl border border-slate-900/60 bg-slate-900/30 p-6 sm:p-8 space-y-5"
+              className="rounded-3xl border border-nx-border bg-nx-surface p-6 sm:p-8 space-y-5"
             >
               <FormField
                 id={fieldId('fullName')}
@@ -418,7 +414,7 @@ const InternshipApply = () => {
                   error={errors.phone}
                   placeholder="10–15 digits"
                 />
-                <p className="text-[12px] text-slate-500 pl-1 pt-1">
+                <p className="text-[12px] text-nx-text0 pl-1 pt-1">
                   Optional. Used only to contact you about this application.
                 </p>
               </div>
@@ -432,7 +428,7 @@ const InternshipApply = () => {
                   aria-readonly="true"
                   className="cursor-not-allowed opacity-80"
                 />
-                <p className="text-[12px] text-slate-500 pl-1 pt-1">
+                <p className="text-[12px] text-nx-text0 pl-1 pt-1">
                   Taken from the program you opened
                   {program ? ` · ${program.duration} · ${program.mode}` : ''}. To change it, go back and
                   pick a different program.
@@ -460,11 +456,11 @@ const InternshipApply = () => {
               <div className="space-y-1.5">
                 <label
                   htmlFor={fieldId('introduction')}
-                  className="text-xs font-bold text-slate-400 uppercase tracking-wider pl-1"
+                  className="text-xs font-bold text-nx-text-muted uppercase tracking-wider pl-1"
                 >
                   Short Introduction *
                 </label>
-                <textarea
+                <textarea aria-label="What do you want to learn or build during this internship, and what have you already worked on?"
                   id={fieldId('introduction')}
                   rows={5}
                   value={values.introduction}
@@ -472,10 +468,10 @@ const InternshipApply = () => {
                   aria-invalid={errors.introduction ? true : undefined}
                   aria-describedby={errors.introduction ? 'apply-introduction-error' : 'apply-introduction-hint'}
                   placeholder="What do you want to learn or build during this internship, and what have you already worked on?"
-                  className={`w-full bg-slate-800/80 rounded-xl border text-white placeholder-slate-450 text-sm py-2.5 px-4 transition-all focus:outline-none leading-relaxed ${
+                  className={`w-full bg-nx-raised rounded-xl border text-nx-text placeholder:text-nx-text-subtle text-sm py-2.5 px-4 transition-all focus:outline-none leading-relaxed ${
                     errors.introduction
                       ? 'border-red-500/50 focus:border-red-500 focus:ring-1 focus:ring-red-500'
-                      : 'border-slate-700/60 focus:border-blue-500 focus:ring-1 focus:ring-blue-500'
+                      : 'border-nx-border focus:border-blue-500 focus:ring-1 focus:ring-blue-500'
                   }`}
                 />
                 {errors.introduction ? (
@@ -487,7 +483,7 @@ const InternshipApply = () => {
                     ⚠ {errors.introduction}
                   </p>
                 ) : (
-                  <p id="apply-introduction-hint" className="text-[12px] text-slate-500 pl-1">
+                  <p id="apply-introduction-hint" className="text-[12px] text-nx-text0 pl-1">
                     {introductionLength}/20 characters minimum.
                   </p>
                 )}
@@ -503,7 +499,7 @@ const InternshipApply = () => {
                   error={errors.portfolioUrl}
                   placeholder="https://github.com/your-handle"
                 />
-                <p className="text-[12px] text-slate-500 pl-1 pt-1">
+                <p className="text-[12px] text-nx-text0 pl-1 pt-1">
                   Optional. Must start with http:// or https://.
                 </p>
               </div>
@@ -511,11 +507,11 @@ const InternshipApply = () => {
               <div className="space-y-1.5">
                 <label
                   htmlFor={fieldId('message')}
-                  className="text-xs font-bold text-slate-400 uppercase tracking-wider pl-1"
+                  className="text-xs font-bold text-nx-text-muted uppercase tracking-wider pl-1"
                 >
                   Message (optional)
                 </label>
-                <textarea
+                <textarea aria-label="Anything else you want the review team to know? (availability, preferred start date, questions)"
                   id={fieldId('message')}
                   rows={4}
                   value={values.message}
@@ -523,10 +519,10 @@ const InternshipApply = () => {
                   aria-invalid={errors.message ? true : undefined}
                   aria-describedby={errors.message ? 'apply-message-error' : 'apply-message-hint'}
                   placeholder="Anything else you want the review team to know? (availability, preferred start date, questions)"
-                  className={`w-full bg-slate-800/80 rounded-xl border text-white placeholder-slate-450 text-sm py-2.5 px-4 transition-all focus:outline-none leading-relaxed ${
+                  className={`w-full bg-nx-raised rounded-xl border text-nx-text placeholder:text-nx-text-subtle text-sm py-2.5 px-4 transition-all focus:outline-none leading-relaxed ${
                     errors.message
                       ? 'border-red-500/50 focus:border-red-500 focus:ring-1 focus:ring-red-500'
-                      : 'border-slate-700/60 focus:border-blue-500 focus:ring-1 focus:ring-blue-500'
+                      : 'border-nx-border focus:border-blue-500 focus:ring-1 focus:ring-blue-500'
                   }`}
                 />
                 {errors.message ? (
@@ -538,21 +534,21 @@ const InternshipApply = () => {
                     ⚠ {errors.message}
                   </p>
                 ) : (
-                  <p id="apply-message-hint" className="text-[12px] text-slate-500 pl-1">
+                  <p id="apply-message-hint" className="text-[12px] text-nx-text0 pl-1">
                     Up to 2000 characters. {messageLength} used.
                   </p>
                 )}
               </div>
 
-              <div className="pt-2 flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between border-t border-slate-900">
-                <p className="text-[12px] text-slate-500 leading-relaxed order-2 sm:order-1">
+              <div className="pt-2 flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between border-t border-nx-border">
+                <p className="text-[12px] text-nx-text0 leading-relaxed order-2 sm:order-1">
                   Submitting sends only the details above. You can apply once per program while an
                   application is open.
                 </p>
                 <button
                   type="submit"
                   disabled={!canSubmit}
-                  className="order-1 sm:order-2 shrink-0 inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-800 text-white text-sm font-black uppercase tracking-widest shadow-lg shadow-blue-600/20 hover:shadow-blue-600/40 transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-blue-600/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+                  className="order-1 sm:order-2 shrink-0 inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-nx-accent hover:bg-nx-accent-strong text-nx-on-accent text-sm font-bold shadow-lg shadow-blue-600/20 hover:shadow-blue-600/40 transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-blue-600/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
                 >
                   {submitting ? 'Submitting…' : 'Submit Application'}
                 </button>

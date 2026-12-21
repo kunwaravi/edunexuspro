@@ -17,6 +17,8 @@ model User {
   branchName        String?
   bio               String?
   avatarUrl         String?
+  avatarUploadId    String?
+  emailNotificationsEnabled Boolean @default(true)
   points            Int                    @default(0)
   badges            String[]               @default([])
   grade             String?                @default("N/A")
@@ -46,6 +48,12 @@ model User {
   couponRedemptions CouponRedemption[]
   enrollments       Enrollment[]
   internshipApplications InternshipApplication[]
+  finalExamAttempts FinalExamAttempt[]
+  workshopProgresses WorkshopStepProgress[]
+  pointLedger       PointLedger[]
+  uploadedFiles     UploadedFile[]
+  forumReports      ForumReport[]     @relation("ForumReporter")
+  notifications     Notification[]
   moduleProgresses  ModuleProgress[]
   payments          Payment[]
   practiceAttempts  PracticeAttempt[]
@@ -79,11 +87,16 @@ model QuizResult {
   accuracy  Int      @default(0)
   grade     String?
   passed    Boolean
+  // P2-004: persist every attempt with the submitted answers + denominator.
+  answers        Json?
+  totalQuestions Int?
+  timeSpent      Int?
   createdAt DateTime @default(now())
   course    Course   @relation(fields: [courseId], references: [id])
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, courseId])
+  @@index([userId, courseId, week, passed])
 }
 
 model Category {
@@ -107,6 +120,8 @@ model Course {
   title               String
   description         String
   price               Int                 @default(699)
+  certificateFee      Int?                // fee for certificate issuance (null → fallback to price)
+  certificateTitle    String?             // optional certificate display title (P5-002)
   isPublished         Boolean             @default(true)
   // --- Phase 1: Dynamic Course Catalog (additive, backward-compatible) ---
   slug                String?             @unique
@@ -144,6 +159,14 @@ model Course {
   payments            Payment[]
   projectSubmissions  ProjectSubmission[]
   results             QuizResult[]
+  learningPaths       LearningPathCourse[]
+  assignmentBriefs    AssignmentBrief[]
+  projectBrief        ProjectBrief?
+  // P2-005: optional per-course final exam (defaults preserve legacy behavior)
+  requireFinalExam       Boolean             @default(false)
+  finalExamPassPercent   Int                 @default(60)
+  finalExamTimeLimitSec  Int                 @default(1800)
+  finalExamAttempts      FinalExamAttempt[]
 }
 
 model Module {
@@ -171,12 +194,15 @@ model Topic {
   text          String
   code          String?
   note          String?
+  kind          String          @default("lecture") // lecture | workshop | lab | review
   order         Int             @default(0)
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
   module        Module          @relation(fields: [moduleId], references: [id], onDelete: Cascade)
   quizQuestions QuizQuestion[]
   progresses    TopicProgress[]
+  workshopSteps WorkshopStep[]
+  lab           Lab?
 
   @@index([moduleId])
 }
@@ -188,6 +214,7 @@ model QuizQuestion {
   text          String
   options       String[]
   correctAnswer String
+  explanation   String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
   module        Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
@@ -204,6 +231,10 @@ model Payment {
   transactionId String?  @unique
   amount        Int
   status        String   @default("PENDING")
+  // P5-001: payment purpose. Legacy course payments default to COURSE and are
+  // ignored by the new certificate-only flow, which uses purpose CERTIFICATE.
+  purpose       String   @default("COURSE")
+  eligibilitySnapshot Json?
   reference     String?
   // Diwali offer audit fields (additive). couponCode is set only when a coupon
   // actually reduced this payment; discountAmount is the rupee amount applied.
@@ -217,6 +248,7 @@ model Payment {
   couponRedemption CouponRedemption?
 
   @@index([userId, courseId])
+  @@index([userId, courseId, purpose, status])
 }
 
 // --- Diwali offer coupons (additive, 2026-10-28) ---------------------------
@@ -297,26 +329,53 @@ model Discussion {
   content   String
   userId    Int
   courseId  String?
+  isPinned  Boolean        @default(false)
+  isLocked  Boolean        @default(false)
+  isHidden  Boolean        @default(false)
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt
   user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   comments  ForumComment[]
+  reports   ForumReport[]
 
   @@index([userId])
+  @@index([courseId])
 }
 
 model ForumComment {
-  id        Int        @id @default(autoincrement())
-  content   String
-  postId    Int
-  userId    Int
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
-  post      Discussion @relation(fields: [postId], references: [id], onDelete: Cascade)
-  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id            Int           @id @default(autoincrement())
+  content       String
+  postId        Int
+  userId        Int
+  isStaffAnswer Boolean       @default(false)
+  isHidden      Boolean       @default(false)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  post          Discussion    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reports       ForumReport[]
 
   @@index([postId])
   @@index([userId])
+}
+
+model ForumReport {
+  id         Int           @id @default(autoincrement())
+  postId     Int?
+  commentId  Int?
+  reporterId Int
+  reason     String
+  status     String        @default("OPEN") // OPEN | RESOLVED | DISMISSED
+  createdAt  DateTime      @default(now())
+  resolvedAt DateTime?
+  resolvedBy Int?
+  post       Discussion?   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment    ForumComment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  reporter   User          @relation("ForumReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([postId])
+  @@index([commentId])
 }
 
 model PracticeQuestion {
@@ -337,10 +396,14 @@ model PracticeAttempt {
   score          Int
   totalQuestions Int
   category       String
+  topic          String?
+  difficulty     String?
+  details        Json?
   createdAt      DateTime @default(now())
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([userId, category])
 }
 
 model CertificateRecord {
@@ -352,6 +415,10 @@ model CertificateRecord {
   verificationCode   String    @unique
   verificationStatus String    @default("PENDING") // PENDING | VERIFIED — admin-controlled (issue #101)
   verifiedAt         DateTime?
+  // P5-002: v2 records are issued via certificate-only payment verification;
+  // legacy records (v1) keep their original verification behavior.
+  version            String    @default("v1")
+  issuedAt           DateTime?
   createdAt          DateTime  @default(now())
   user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   internship         Internship? @relation(fields: [internshipId], references: [id], onDelete: Restrict)
@@ -382,9 +449,16 @@ model Internship {
   updatedAt           DateTime  @updatedAt
   user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   certificate         CertificateRecord?
+  // P5-005 alignment: optional link to the program application this record
+  // was opened from. UNIQUE ensures one record per application.
+  applicationId       Int?      @unique
+  programId           Int?
+  application         InternshipApplication? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  program             InternshipProgram?     @relation(fields: [programId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([status])
+  @@index([programId])
 }
 
 model AssignmentSubmission {
@@ -397,9 +471,13 @@ model AssignmentSubmission {
   status        String   @default("PENDING")
   feedback      String?
   shareSolution Boolean  @default(true) // privacy opt-out (issue #75)
+  marks         Int?
+  evaluatedAt   DateTime?
+  evaluatedBy   Int?
   submittedAt   DateTime @default(now())
   updatedAt     DateTime @updatedAt
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attempts      AssignmentSubmissionAttempt[]
 
   @@unique([userId, courseId, weekNumber])
   @@index([userId, courseId])
@@ -417,10 +495,14 @@ model ProjectSubmission {
   status        String   @default("PENDING")
   feedback      String?
   shareSolution Boolean  @default(true) // privacy opt-out (issue #75)
+  marks         Int?
+  evaluatedAt   DateTime?
+  evaluatedBy   Int?
   submittedAt   DateTime @default(now())
   updatedAt     DateTime @updatedAt
   course        Course   @relation(fields: [courseId], references: [id])
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attempts      ProjectSubmissionAttempt[]
 
   @@unique([userId, courseId])
   @@index([userId, courseId])
@@ -448,6 +530,7 @@ model FinalExamQuestion {
   text          String
   options       String[]
   correctAnswer String
+  explanation   String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
   course        Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
@@ -498,6 +581,7 @@ model Challenge {
   seedCode      String             // starter code; for SQL = DB bootstrap SQL
   solutionCode  String?
   testCode      String             // JS assertion source evaluated in runner context
+  hints         String[]           @default([]) // progressive hints shown in the runner UI
   order         Int                @default(0)
   isPublished   Boolean            @default(true)
   createdAt     DateTime           @default(now())
@@ -546,6 +630,7 @@ model InternshipProgram {
   createdAt    DateTime                @default(now())
   updatedAt    DateTime                @updatedAt
   applications InternshipApplication[]
+  internships  Internship[]
 }
 
 model InternshipApplication {
@@ -579,10 +664,252 @@ model InternshipApplication {
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt
 
-  user    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  program InternshipProgram @relation(fields: [programId], references: [id])
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  program          InternshipProgram @relation(fields: [programId], references: [id])
+  internshipRecord Internship?
 
   @@index([userId])
   @@index([programId])
   @@index([status])
+}
+
+
+// --- Structured learning paths (additive, 2026-12-21) ----------------------
+// A learning path groups existing courses in a recommended order. All paths
+// and their courses are free to learn; payment only ever applies to
+// certificate issuance (Phase 5).
+model LearningPath {
+  id          Int                  @id @default(autoincrement())
+  slug        String               @unique
+  title       String
+  description String               @default("")
+  level       String?
+  duration    String?
+  isPublished Boolean              @default(true)
+  sortOrder   Int                  @default(0)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  courses     LearningPathCourse[]
+
+  @@index([isPublished, sortOrder])
+}
+
+model LearningPathCourse {
+  id       Int          @id @default(autoincrement())
+  pathId   Int
+  courseId String
+  order    Int          @default(0)
+  path     LearningPath @relation(fields: [pathId], references: [id], onDelete: Cascade)
+  course   Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([pathId, courseId])
+  @@unique([pathId, order])
+  @@index([courseId])
+}
+
+
+// --- Final exam attempts (additive, P2-005) --------------------------------
+model FinalExamAttempt {
+  id             Int       @id @default(autoincrement())
+  userId         Int
+  courseId       String
+  score          Int       @default(0)
+  correctCount   Int       @default(0)
+  totalQuestions Int       @default(0)
+  passed         Boolean   @default(false)
+  answers        Json?
+  questionIds    Json?
+  startedAt      DateTime  @default(now())
+  finishedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course         Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([userId, courseId])
+  @@index([courseId])
+}
+
+
+// --- Workshops & Labs (additive, P3-006) -----------------------------------
+model WorkshopStep {
+  id            Int      @id @default(autoincrement())
+  topicId       Int
+  order         Int      @default(0)
+  title         String
+  instructions  String
+  hint          String?
+  language      String   @default("Python")
+  seedCode      String   @default("")
+  solutionCode  String?
+  testCode      String   @default("")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  topic         Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  progresses    WorkshopStepProgress[]
+
+  @@unique([topicId, order])
+  @@index([topicId])
+}
+
+model WorkshopStepProgress {
+  id          Int          @id @default(autoincrement())
+  userId      Int
+  topicId     Int
+  stepId      Int
+  completedAt DateTime     @default(now())
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  step        WorkshopStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, stepId])
+  @@index([userId, topicId])
+}
+
+model Lab {
+  id           Int      @id @default(autoincrement())
+  topicId      Int      @unique
+  title        String
+  objective    String
+  userStories  String[] @default([])
+  language     String   @default("Python")
+  seedCode     String   @default("")
+  solutionCode String?
+  testCode     String   @default("")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  topic        Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+}
+
+
+// --- Idempotent points/badge ledger (additive, P3-007) ----------------------
+// One row per (user, sourceType, sourceId) guarantees a source can award
+// points/badges at most once, even under retries/concurrency.
+model PointLedger {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  sourceType String
+  sourceId   String
+  points     Int      @default(0)
+  badge      String?
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, sourceType, sourceId])
+  @@index([userId, createdAt])
+}
+
+
+// --- Secure uploads (additive, P4-001) --------------------------------------
+model UploadedFile {
+  id           String   @id @default(uuid())
+  ownerId      Int
+  originalName String
+  storedName   String   @unique
+  mimeType     String
+  size         Int
+  createdAt    DateTime @default(now())
+  owner        User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+}
+
+
+// --- Assignment/Project briefs + submission history (additive, P4-002) -----
+model AssignmentBrief {
+  id           Int      @id @default(autoincrement())
+  courseId     String
+  weekNumber   Int
+  title        String
+  instructions String
+  rubric       String?
+  maxMarks     Int      @default(100)
+  isPublished  Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, weekNumber])
+  @@index([courseId])
+}
+
+model ProjectBrief {
+  id           Int      @id @default(autoincrement())
+  courseId     String   @unique
+  title        String
+  instructions String
+  rubric       String?
+  maxMarks     Int      @default(100)
+  isPublished  Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([courseId])
+}
+
+model AssignmentSubmissionAttempt {
+  id           Int                  @id @default(autoincrement())
+  submissionId Int
+  fileUrl      String
+  fileName     String
+  note         String?
+  createdAt    DateTime             @default(now())
+  submission   AssignmentSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@index([submissionId])
+}
+
+model ProjectSubmissionAttempt {
+  id            Int               @id @default(autoincrement())
+  submissionId  Int
+  title         String
+  description   String
+  sourceCodeUrl String
+  reportUrl     String
+  githubUrl     String?
+  note          String?
+  createdAt     DateTime          @default(now())
+  submission    ProjectSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@index([submissionId])
+}
+
+
+// --- In-app notifications (additive, P4-004) --------------------------------
+model Notification {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  type        String
+  title       String
+  message     String
+  link        String?
+  payload     Json?
+  dedupeKey   String?
+  emailStatus String?   // NOT_SENT | SENT | FAILED | NOT_CONFIGURED
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+}
+
+
+// --- Admin audit log (additive, P5-003) -------------------------------------
+// Shared-admin model: records admin id + timestamp + session/device context
+// (shared credentials cannot prove which colleague performed an action).
+model AdminAuditLog {
+  id         Int      @id @default(autoincrement())
+  adminId    Int
+  action     String
+  targetType String?
+  targetId   String?
+  metadata   Json?
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  @@index([adminId])
+  @@index([createdAt])
+  @@index([action])
 }

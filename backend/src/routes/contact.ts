@@ -3,6 +3,7 @@ import prisma from '../lib/prisma';
 import { authenticateToken, isAdmin } from '../middleware/auth';
 import { rateLimiter } from '../middleware/rateLimiter';
 import { validate, contactMessageSchema } from '../middleware/validation';
+import { submitContactMessage } from '../services/contactService';
 
 const router = Router();
 
@@ -15,17 +16,25 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   CONTACT_HOURS: 'Monday to Saturday | 10:00 AM – 6:00 PM (IST)'
 };
 
+export const PUBLIC_SETTING_KEYS = Object.keys(DEFAULT_SETTINGS);
+
+/** Public settings endpoint must expose only allow-listed contact keys. */
+export const filterPublicSettings = (rows: Array<{ key: string; value: string }>): Record<string, string> => {
+  const allowed = new Set(PUBLIC_SETTING_KEYS);
+  const out: Record<string, string> = { ...DEFAULT_SETTINGS };
+  for (const row of rows) {
+    if (allowed.has(row.key)) out[row.key] = row.value;
+  }
+  return out;
+};
+
 // GET /api/contact/settings - Fetch contact settings (Public)
 router.get('/settings', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const settingsList = await prisma.setting.findMany();
-    const settingsMap: Record<string, string> = { ...DEFAULT_SETTINGS };
-
-    for (const setting of settingsList) {
-      settingsMap[setting.key] = setting.value;
-    }
-
-    res.json(settingsMap);
+    const settingsList = await prisma.setting.findMany({
+      where: { key: { in: PUBLIC_SETTING_KEYS } }
+    });
+    res.json(filterPublicSettings(settingsList));
   } catch (error) {
     next(error);
   }
@@ -33,21 +42,38 @@ router.get('/settings', async (req: Request, res: Response, next: NextFunction) 
 
 // POST /api/contact - Submit a contact message (Public)
 // Public and unauthenticated: rate-limited and schema-validated so the admin
-// inbox cannot be flooded with rows or oversized payloads.
+// inbox cannot be flooded with rows or oversized payloads. Email delivery to
+// the official support inbox is confirmed by the backend before reporting
+// success; a message is saved to the admin inbox as a fallback either way.
 router.post('/', rateLimiter(5, 300_000), validate(contactMessageSchema), async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { name, email, subject, message } = req.body;
+    const result = await submitContactMessage(req.body);
 
-    const newMessage = await prisma.contactMessage.create({
-      data: {
-        name,
-        email,
-        subject: subject || null,
-        message
-      }
+    if (result.status === 'spam') {
+      return res.status(400).json({ success: false, message: 'Invalid submission.' });
+    }
+    if (result.status === 'duplicate') {
+      return res.status(429).json({
+        success: false,
+        message: 'You recently sent this message. Please wait a minute before submitting again.',
+      });
+    }
+    if (result.status === 'sent') {
+      return res.status(201).json({
+        success: true,
+        emailDelivered: true,
+        message: 'Message sent successfully! Our team will reply to your email.',
+        data: result.record,
+      });
+    }
+    const notConfigured = result.status === 'not_configured';
+    return res.status(notConfigured ? 503 : 502).json({
+      success: false,
+      emailDelivered: false,
+      message: notConfigured
+        ? 'Email delivery is not configured right now, so your message could not be sent. Please try again later or contact us on WhatsApp.'
+        : 'Your message could not be delivered by email right now. Please try again later or contact us on WhatsApp.',
     });
-
-    res.status(201).json({ success: true, message: 'Message sent successfully!', data: newMessage });
   } catch (error) {
     next(error);
   }

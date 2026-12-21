@@ -25,12 +25,12 @@ const AdminMessagesTable: React.FC<AdminMessagesTableProps> = ({
   onDelete,
   onRetry,
 }) => (
-  <div className="bg-slate-900/30 border border-slate-800 rounded-2xl p-6 space-y-4 animate-fade-in">
-    <div className="flex justify-between items-center pb-2 border-b border-slate-800/80">
-      <h3 className="text-base font-bold text-slate-200 uppercase tracking-wider flex items-center gap-2">
+  <div className="bg-nx-surface border border-nx-border rounded-2xl p-6 space-y-4 animate-fade-in">
+    <div className="flex justify-between items-center pb-2 border-b border-nx-border">
+      <h3 className="text-base font-bold text-nx-text tracking-wider flex items-center gap-2">
         <Mail size={18} className="text-cyan-400" /> Contact Messages Registry
       </h3>
-      <span className="text-[12px] bg-slate-900 border border-slate-800 px-3 py-1 rounded-full text-slate-400 font-bold">
+      <span className="text-[12px] bg-nx-surface border border-nx-border px-3 py-1 rounded-full text-nx-text-muted font-bold">
         {loading && messages.length === 0
           ? 'Loading…'
           : error && messages.length === 0
@@ -57,9 +57,9 @@ const AdminMessagesTable: React.FC<AdminMessagesTableProps> = ({
       />
     ) : (
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs">
+        <table className="w-full text-left text-xs min-w-[720px]">
           <thead>
-            <tr className="border-b border-slate-800 text-slate-450 uppercase font-black tracking-wider">
+            <tr className="border-b border-nx-border text-nx-text-muted uppercase font-black tracking-wider">
               <th className="py-3 px-4">Date</th>
               <th className="py-3 px-4">From</th>
               <th className="py-3 px-4">Subject</th>
@@ -67,10 +67,10 @@ const AdminMessagesTable: React.FC<AdminMessagesTableProps> = ({
               <th className="py-3 px-4 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-850">
+          <tbody className="divide-y divide-nx-border">
             {messages.map((m) => (
-              <tr key={m.id} className="hover:bg-slate-900/40 text-slate-300 transition align-top">
-                <td className="py-3.5 px-4 font-mono text-slate-500 whitespace-nowrap">
+              <tr key={m.id} className="hover:bg-nx-surface text-nx-text transition align-top">
+                <td className="py-3.5 px-4 font-mono text-nx-text0 whitespace-nowrap">
                   {new Date(m.createdAt).toLocaleString('en-US', {
                     month: 'short',
                     day: 'numeric',
@@ -79,13 +79,13 @@ const AdminMessagesTable: React.FC<AdminMessagesTableProps> = ({
                   })}
                 </td>
                 <td className="py-3.5 px-4">
-                  <div className="font-bold text-white">{m.name}</div>
-                  <div className="text-[12px] text-slate-550 font-mono">{m.email}</div>
+                  <div className="font-bold text-nx-text">{m.name}</div>
+                  <div className="text-[12px] text-nx-text-subtle font-mono">{m.email}</div>
                 </td>
-                <td className="py-3.5 px-4 font-semibold text-slate-350">{m.subject || '(no subject)'}</td>
+                <td className="py-3.5 px-4 font-semibold text-nx-text-muted">{m.subject || '(no subject)'}</td>
                 <td className="py-3.5 px-4 max-w-sm whitespace-pre-wrap leading-relaxed text-slate-405">{m.message}</td>
                 <td className="py-3.5 px-4 text-right">
-                  <button
+                  <button type="button"
                     onClick={() => onDelete(m.id)}
                     className="p-1.5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 hover:border-red-500/40 text-red-400 rounded-lg transition"
                     title="Remove Message"

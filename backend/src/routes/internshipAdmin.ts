@@ -1,7 +1,9 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import * as internshipService from '../services/internshipService';
 import { authenticateToken, isAdmin } from '../middleware/auth';
-import { validate, internshipListQuerySchema, internshipStatusSchema, internshipRespondSchema } from '../middleware/validation';
+import { validate, internshipListQuerySchema, internshipStatusSchema, internshipRespondSchema, internshipProgramCreateSchema, internshipProgramUpdateSchema } from '../middleware/validation';
+
+import { notify } from '../services/notificationService';
 
 const router = Router();
 
@@ -16,6 +18,52 @@ const parseId = (raw: string): number | null => {
   const id = parseInt(raw, 10);
   return Number.isInteger(id) && id > 0 ? id : null;
 };
+
+// --- P5-005: Internship program CRUD ----------------------------------------
+
+// GET /api/internship/admin/programs - Every program (open + closed), with counts
+router.get('/programs', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const programs = await internshipService.listProgramsAdmin();
+    res.json(programs);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// POST /api/internship/admin/programs - Create a program
+router.post('/programs', validate(internshipProgramCreateSchema), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const program = await internshipService.createProgram(req.body);
+    res.status(201).json({ success: true, data: program });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// PUT /api/internship/admin/programs/:id - Update a program (including isOpen toggle)
+router.put('/programs/:id', validate(internshipProgramUpdateSchema), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = parseId(req.params.id as string);
+    if (id === null) return res.status(400).json({ message: 'Invalid program ID.' });
+    const program = await internshipService.updateProgram(id, req.body);
+    res.json({ success: true, data: program });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// DELETE /api/internship/admin/programs/:id - Delete only when unused
+router.delete('/programs/:id', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = parseId(req.params.id as string);
+    if (id === null) return res.status(400).json({ message: 'Invalid program ID.' });
+    const result = await internshipService.deleteProgram(id);
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+});
 
 // GET /api/internship/admin/applications?status= - All applications, optional status filter
 router.get('/applications', validate(internshipListQuerySchema), async (req: Request, res: Response, next: NextFunction) => {
@@ -85,6 +133,17 @@ router.post('/applications/:id/respond', validate(internshipRespondSchema), asyn
 
     const { adminResponse } = req.body;
     const result = await internshipService.respondToApplication(id, req.user.id, adminResponse);
+
+    if (result.application?.userId) {
+      notify({
+        userId: result.application.userId,
+        type: 'INTERNSHIP_RESPONSE',
+        title: 'Internship application update',
+        message: `Your application status is now ${result.application.status}.${adminResponse ? ` Message: ${String(adminResponse).slice(0, 200)}` : ''}`,
+        link: '/dashboard',
+        sendEmail: false,
+      });
+    }
 
     res.json({
       success: true,

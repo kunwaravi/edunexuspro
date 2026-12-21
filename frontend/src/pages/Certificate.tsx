@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
-import { Award, Printer, ShieldCheck } from 'lucide-react';
+import { Award, Download, Printer, ShieldCheck } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 
 const Certificate = () => {
@@ -12,6 +12,8 @@ const Certificate = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const certRef = useRef<HTMLDivElement>(null);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
 
   // Extract courseId and optional userId from URL query parameters: e.g. /certificate?courseId=C&userId=123
   const getQueryParam = (name: string) => {
@@ -41,10 +43,32 @@ const Certificate = () => {
     }
   }, [user?.id, courseId, targetUserId]);
 
+  const handleDownloadPdf = async () => {
+    setDownloadingPdf(true);
+    setPdfError(null);
+    try {
+      const res = await api.get(`/certificate/${encodeURIComponent(courseId)}/pdf`, { responseType: 'blob' });
+      const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `EduNexus-Certificate-${data?.credentialId || courseId}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || 'Could not download PDF certificate.';
+      setPdfError(typeof msg === 'string' ? msg : 'Could not download PDF certificate.');
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
   if (loading) {
     return (
-      <div className="py-20 text-center space-y-4 bg-slate-950 min-h-screen text-slate-400">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-500 mx-auto"></div>
+      <div className="py-20 text-center space-y-4 bg-nx-bg min-h-screen text-nx-text-muted">
+        <h1 className="sr-only">Certificate</h1>
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-nx-accent mx-auto"></div>
         <p className="text-sm font-semibold uppercase tracking-widest">Verifying qualifications and rendering certified credentials...</p>
       </div>
     );
@@ -53,10 +77,11 @@ const Certificate = () => {
   if ((error || !data) && user?.role !== 'ADMIN') {
     return (
       <div className="max-w-md mx-auto text-center py-16 space-y-4">
+        <h1 className="sr-only">Certificate</h1>
         <Award className="text-red-500 mx-auto" size={48} />
         <h2 className="text-xl font-bold">Access Blocked</h2>
-        <p className="text-slate-400 text-sm">{error || 'Certificate not generated yet.'}</p>
-        <button 
+        <p className="text-nx-text-muted text-sm">{error || 'Certificate not generated yet.'}</p>
+        <button type="button" 
           onClick={() => navigate('/dashboard')}
           className="px-6 py-2 bg-slate-800 border border-slate-700 hover:bg-slate-700 rounded-lg text-sm transition"
         >
@@ -97,6 +122,7 @@ const Certificate = () => {
 
   return (
     <div className="py-6 flex flex-col items-center max-w-5xl mx-auto px-4 space-y-6 print-container animate-fade-in">
+      <h1 className="sr-only">Certificate</h1>
       
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Montserrat:wght@400;600;700&display=swap');
@@ -304,6 +330,14 @@ const Certificate = () => {
             filter: brightness(0) invert(1) drop-shadow(0 0 10px rgba(255, 255, 255, 0.3));
         }
 
+        @media screen and (max-width: 860px) {
+            /* Start the wider certificate at the left edge so the entire
+               preview is reachable by scrolling (centered flex overflow would
+               clip the left side out of the scroll range). */
+            .cert-body-style { justify-content: flex-start !important; }
+            .certificate-container { min-width: 860px; }
+        }
+
         /* Landscape A4 Print Optimization */
         @media print {
             @page {
@@ -377,19 +411,24 @@ const Certificate = () => {
       `}</style>
 
       {/* Action Navigation Row */}
-      <div className="w-full flex justify-between items-center no-print">
-        <button
+      <div className="w-full flex flex-wrap justify-between items-center gap-2 no-print">
+        <button type="button"
           onClick={() => navigate(user?.role === 'ADMIN' ? '/admin' : '/dashboard')}
-          className="flex items-center gap-2 text-slate-400 hover:text-white transition text-xs font-bold uppercase tracking-wider"
+          className="flex items-center gap-2 text-nx-text-muted hover:text-nx-text transition text-xs font-semibold"
         >
           ← Return to Console
         </button>
-        <span className="text-xs uppercase text-amber-500 font-bold bg-slate-900 px-3 py-1 rounded-full border border-slate-800 flex items-center gap-1.5 shadow">
+        <span className="text-xs font-semibold text-nx-primary bg-nx-surface px-3 py-1 rounded-full border border-nx-border flex items-center gap-1.5 shadow">
           <ShieldCheck size={14} /> Academic Excellence Verification
         </span>
       </div>
 
-      {/* Scoped CSS Wrapper for Montserrat */}
+      {/* Scoped CSS Wrapper for Montserrat.
+          On narrow screens the fixed-proportion A4 certificate stays at the
+          print design size inside a local horizontal scroll region (screen
+          only), so the template is untouched while every part stays reachable
+          without overflowing the page. Header/controls wrap above. */}
+      <div className="w-full overflow-x-auto print:overflow-visible">
       <div ref={certRef} className="cert-body-style w-full flex justify-center">
         <div className="certificate-container">
             <div className="corner top-left"></div>
@@ -397,7 +436,7 @@ const Certificate = () => {
             <div className="corner bottom-left"></div>
             <div className="corner bottom-right"></div>
 
-            <img src="/logo.png" alt="Edunexus Logo" className="cert-badge-logo" />
+            <img src="/logo.png" alt="Edunexus Logo" width={75} height={75} decoding="async" className="cert-badge-logo" />
 
             <div className="content">
                 <div>
@@ -454,7 +493,7 @@ const Certificate = () => {
                     </div>
                     
                     <div className="signature-block">
-                        <img src="/Vinayak_sign-removebg-preview.png" alt="Vinayak Singh Signature" className="ceo-signature" />
+                        <img src="/Vinayak_sign-removebg-preview.png" alt="Vinayak Singh Signature" loading="lazy" decoding="async" className="ceo-signature" />
                         <hr className="signature-line" />
                         <div className="sig-title">Vinayak Singh</div>
                         <div className="sig-company">CEO & Co-Founder, EduNexus Pro</div>
@@ -463,26 +502,37 @@ const Certificate = () => {
             </div>
         </div>
       </div>
+      </div>
 
       {/* Action Printing controls */}
       <div className="w-full flex flex-col items-center gap-4 no-print pt-2">
-        <div className="bg-amber-500/10 border border-amber-500/25 rounded-2xl p-4 max-w-xl text-center space-y-2">
-          <p className="text-[12px] text-amber-400 font-extrabold uppercase tracking-wider flex items-center justify-center gap-1.5">
+        <div className="bg-nx-accent/10 border border-nx-accent/40 rounded-2xl p-4 max-w-xl text-center space-y-2">
+          <p className="text-[12px] text-nx-primary font-semibold flex items-center justify-center gap-1.5">
             ⚠️ Certificate Download Instructions
           </p>
-          <p className="text-xs text-slate-350 leading-relaxed">
+          <p className="text-xs text-nx-text-muted leading-relaxed">
             Please use a <strong>Desktop or Laptop computer</strong> to download the certificate. 
             When the print dialog opens, set the layout orientation to <strong>Landscape (A4)</strong> and check the 
             <strong>"Background graphics"</strong> option for high-resolution graphics formatting. 
             Mobile download is not supported.
           </p>
         </div>
-        <button 
-          onClick={() => window.print()}
-          className="bg-amber-500 hover:bg-amber-600 text-slate-950 px-8 py-3 rounded-xl font-bold flex items-center gap-2 shadow-lg transition text-sm active:scale-95 shadow-amber-500/10"
-        >
-          <Printer size={18} /> Print / Export PDF Certificate
-        </button>
+        {pdfError && <p className="text-xs text-red-400 font-bold">{pdfError}</p>}
+        <div className="flex flex-wrap gap-3 justify-center">
+          <button type="button"
+            onClick={handleDownloadPdf}
+            disabled={downloadingPdf}
+            className="bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 px-8 py-3 rounded-xl font-bold flex items-center gap-2 shadow-lg transition text-sm active:scale-95"
+          >
+            <Download size={18} /> {downloadingPdf ? 'Generating PDF…' : 'Download PDF Certificate'}
+          </button>
+          <button type="button"
+            onClick={() => window.print()}
+            className="bg-amber-500 hover:bg-amber-600 text-slate-950 px-8 py-3 rounded-xl font-bold flex items-center gap-2 shadow-lg transition text-sm active:scale-95 shadow-amber-500/10"
+          >
+            <Printer size={18} /> Print / Export PDF Certificate
+          </button>
+        </div>
       </div>
     </div>
   );

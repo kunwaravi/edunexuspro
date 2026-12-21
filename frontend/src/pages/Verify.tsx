@@ -99,7 +99,8 @@ const Verify = () => {
   if (token) {
     return (
       <div className="max-w-md mx-auto px-4 py-10">
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl relative overflow-hidden text-center">
+        <h1 className="sr-only">Email verification</h1>
+        <div className="bg-nx-surface border border-nx-border rounded-2xl p-6 sm:p-8 shadow-xl relative overflow-hidden text-center">
           <AnimatePresence mode="wait">
             {verifyingEmail ? (
               <motion.div
@@ -109,9 +110,9 @@ const Verify = () => {
                 exit={{ opacity: 0 }}
                 className="space-y-4 py-8"
               >
-                <Loader2 size={40} className="animate-spin text-amber-400 mx-auto" />
-                <h3 className="text-sm font-bold text-white uppercase tracking-widest">Verifying your account…</h3>
-                <p className="text-xs text-slate-400">Confirming your registration token.</p>
+                <Loader2 size={40} className="animate-spin text-nx-primary mx-auto" />
+                <h3 className="text-sm font-bold text-nx-text tracking-tight">Verifying your account…</h3>
+                <p className="text-xs text-nx-text-muted">Confirming your registration token.</p>
               </motion.div>
             ) : emailVerificationSuccess ? (
               <motion.div
@@ -125,12 +126,12 @@ const Verify = () => {
                   <CheckCircle2 size={36} className="animate-bounce" />
                 </div>
                 <div className="space-y-2">
-                  <h3 className="text-lg font-black text-white uppercase tracking-wider">Account Verified!</h3>
-                  <p className="text-xs text-slate-400 leading-relaxed">
+                  <h3 className="text-lg font-extrabold text-nx-text tracking-wider">Account Verified!</h3>
+                  <p className="text-xs text-nx-text-muted leading-relaxed">
                     Welcome to EduNexus Pro! Your email has been validated. You can now log in to access your curriculum.
                   </p>
                 </div>
-                <button
+                <button type="button"
                   onClick={() => navigate('/')}
                   className="w-full py-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-bold text-xs uppercase tracking-widest rounded-xl transition shadow active:scale-[0.98]"
                 >
@@ -149,14 +150,14 @@ const Verify = () => {
                   <ShieldAlert size={36} />
                 </div>
                 <div className="space-y-2">
-                  <h3 className="text-lg font-black text-rose-400 uppercase tracking-wider">Verification Failed</h3>
-                  <p className="text-xs text-slate-400 leading-relaxed">
+                  <h3 className="text-lg font-extrabold text-rose-400 tracking-wider">Verification Failed</h3>
+                  <p className="text-xs text-nx-text-muted leading-relaxed">
                     {emailVerificationError || 'The verification token provided is invalid or has expired.'}
                   </p>
                 </div>
-                <button
+                <button type="button"
                   onClick={() => navigate('/')}
-                  className="w-full py-3 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs uppercase tracking-widest rounded-xl transition border border-slate-700 active:scale-[0.98]"
+                  className="w-full py-3 bg-nx-raised hover:bg-nx-raised text-nx-text font-bold text-xs uppercase tracking-widest rounded-xl transition border border-nx-border active:scale-[0.98]"
                 >
                   Back to Registration
                 </button>
@@ -173,33 +174,33 @@ const Verify = () => {
     <div className="max-w-2xl mx-auto px-4 py-8">
       {/* Branding header */}
       <div className="text-center mb-8">
-        <p className="text-amber-400 font-black tracking-[0.35em] uppercase text-sm mb-2">EduNexus Pro</p>
-        <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">Credential Verification</h1>
-        <p className="text-slate-400 text-sm mt-2">Verify the authenticity of an EduNexus Pro certificate</p>
+        <p className="text-nx-primary font-black tracking-[0.35em] uppercase text-sm mb-2">EduNexus Pro</p>
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-nx-text">Credential Verification</h1>
+        <p className="text-nx-text-muted text-sm mt-2">Verify the authenticity of an EduNexus Pro certificate</p>
       </div>
 
       {/* Verification card */}
-      <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl">
+      <div className="bg-nx-surface border border-nx-border rounded-2xl p-6 sm:p-8 shadow-xl">
         <form onSubmit={onSubmit} className="space-y-3">
-          <label htmlFor="credential-input" className="text-xs font-semibold text-slate-300 block uppercase tracking-wider">
+          <label htmlFor="credential-input" className="text-xs font-semibold text-nx-text block uppercase tracking-wider">
             Credential ID
           </label>
           <div className="flex flex-col sm:flex-row gap-3">
-            <input
+            <input aria-label="e.g. NEX-9F2A1C07B8D4E653-CPP_EMBEDDED"
               id="credential-input"
               ref={inputRef}
               type="text"
               placeholder="e.g. NEX-9F2A1C07B8D4E653-CPP_EMBEDDED"
               value={credentialId}
               onChange={(e) => setCredentialId(e.target.value)}
-              className="flex-1 px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-white font-mono placeholder-slate-600 focus:outline-none focus:border-amber-500 text-sm tracking-wide shadow-inner"
+              className="flex-1 px-4 py-3 bg-nx-bg border border-nx-border rounded-xl text-nx-text font-mono placeholder:text-nx-text-subtle focus:outline-none focus:border-amber-500 text-sm tracking-wide shadow-inner"
               autoComplete="off"
               spellCheck={false}
             />
             <button
               type="submit"
               disabled={loading}
-              className="px-6 py-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-bold text-sm rounded-xl transition flex items-center justify-center gap-2 shrink-0 active:scale-95 disabled:opacity-70"
+              className="px-6 py-3 bg-nx-accent hover:bg-nx-accent-strong text-nx-on-accent font-bold text-sm rounded-nx-control transition flex items-center justify-center gap-2 shrink-0 active:scale-95 disabled:opacity-70"
             >
               {loading ? (
                 <Loader2 size={18} className="animate-spin" />
@@ -209,7 +210,7 @@ const Verify = () => {
             </button>
           </div>
           {!result && !error && (
-            <p className="text-[12px] text-slate-500 pl-1">
+            <p className="text-[12px] text-nx-text0 pl-1">
               Enter the credential ID printed on your certificate to confirm its authenticity.
             </p>
           )}
@@ -234,36 +235,42 @@ const Verify = () => {
                     <h4 className="text-emerald-400 font-extrabold text-sm uppercase tracking-wider">
                       Credential Verified
                     </h4>
-                    <p className="text-slate-400 text-[12px] font-mono tracking-tight mt-0.5 break-all">
+                    <p className="text-nx-text-muted text-[12px] font-mono tracking-tight mt-0.5 break-all">
                       {credentialId.trim().toUpperCase()}
                     </p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4 text-xs">
-                  <div className="p-3.5 rounded-lg bg-slate-950/50 border border-slate-900">
-                    <span className="text-slate-500 block text-[12px] uppercase tracking-wider font-semibold">Candidate Name</span>
-                    <span className="font-bold text-white text-sm mt-0.5 block">{result.candidateName}</span>
+                  <div className="p-3.5 rounded-lg bg-nx-raised border border-nx-border">
+                    <span className="text-nx-text0 block text-[12px] uppercase tracking-wider font-semibold">Candidate Name</span>
+                    <span className="font-bold text-nx-text text-sm mt-0.5 block">{result.candidateName}</span>
                   </div>
-                  <div className="p-3.5 rounded-lg bg-slate-950/50 border border-slate-900">
-                    <span className="text-slate-500 block text-[12px] uppercase tracking-wider font-semibold">Institution</span>
-                    <span className="font-bold text-white text-sm mt-0.5 block">{result.collegeName}</span>
+                  {result.collegeName && (
+                    <div className="p-3.5 rounded-lg bg-nx-raised border border-nx-border">
+                      <span className="text-nx-text0 block text-[12px] uppercase tracking-wider font-semibold">Institution</span>
+                      <span className="font-bold text-nx-text text-sm mt-0.5 block">{result.collegeName}</span>
+                    </div>
+                  )}
+                  {result.branchName && (
+                    <div className="p-3.5 rounded-lg bg-nx-raised border border-nx-border">
+                      <span className="text-nx-text0 block text-[12px] uppercase tracking-wider font-semibold">Branch</span>
+                      <span className="font-bold text-nx-text text-sm mt-0.5 block">{result.branchName}</span>
+                    </div>
+                  )}
+                  <div className="p-3.5 rounded-lg bg-nx-raised border border-nx-border">
+                    <span className="text-nx-text0 block text-[12px] uppercase tracking-wider font-semibold">Course</span>
+                    <span className="font-bold text-nx-primary text-sm mt-0.5 block">{result.courseName}</span>
                   </div>
-                  <div className="p-3.5 rounded-lg bg-slate-950/50 border border-slate-900">
-                    <span className="text-slate-500 block text-[12px] uppercase tracking-wider font-semibold">Branch</span>
-                    <span className="font-bold text-white text-sm mt-0.5 block">{result.branchName}</span>
-                  </div>
-                  <div className="p-3.5 rounded-lg bg-slate-950/50 border border-slate-900">
-                    <span className="text-slate-500 block text-[12px] uppercase tracking-wider font-semibold">Course</span>
-                    <span className="font-bold text-amber-400 text-sm mt-0.5 block">{result.courseName}</span>
-                  </div>
-                  <div className="p-3.5 rounded-lg bg-slate-950/50 border border-slate-900">
-                    <span className="text-slate-500 block text-[12px] uppercase tracking-wider font-semibold">Grade</span>
-                    <span className="font-bold text-emerald-400 text-sm mt-0.5 block">GRADE {result.grade}</span>
-                  </div>
-                  <div className="p-3.5 rounded-lg bg-slate-950/50 border border-slate-900">
-                    <span className="text-slate-500 block text-[12px] uppercase tracking-wider font-semibold">Certification Date</span>
-                    <span className="font-bold text-white text-sm mt-0.5 block">{result.completionDate}</span>
+                  {result.grade && (
+                    <div className="p-3.5 rounded-lg bg-nx-raised border border-nx-border">
+                      <span className="text-nx-text0 block text-[12px] uppercase tracking-wider font-semibold">Grade</span>
+                      <span className="font-bold text-emerald-400 text-sm mt-0.5 block">GRADE {result.grade}</span>
+                    </div>
+                  )}
+                  <div className="p-3.5 rounded-lg bg-nx-raised border border-nx-border">
+                    <span className="text-nx-text0 block text-[12px] uppercase tracking-wider font-semibold">Certification Date</span>
+                    <span className="font-bold text-nx-text text-sm mt-0.5 block">{result.completionDate}</span>
                   </div>
                 </div>
               </div>
@@ -271,17 +278,17 @@ const Verify = () => {
               {/* Course curriculum */}
               {courseDetails && courseDetails.modules?.length > 0 && (
                 <div className="space-y-4">
-                  <div className="flex items-center gap-2 text-amber-400 font-bold text-sm uppercase tracking-wider">
+                  <div className="flex items-center gap-2 text-nx-primary font-bold text-sm uppercase tracking-wider">
                     <CheckCircle2 size={14} />
                     Course Curriculum Completed
                   </div>
                   <div className="space-y-2">
                     {courseDetails.modules.map((module: any) => (
-                      <div key={module.week} className="p-3 rounded-lg bg-slate-950/50 border border-slate-800 text-xs">
+                      <div key={module.week} className="p-3 rounded-lg bg-nx-raised border border-nx-border text-xs">
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex-1">
-                            <p className="font-semibold text-white">Week {module.week}: {module.title}</p>
-                            <p className="text-slate-500 text-[12px] mt-0.5">{module.description}</p>
+                            <p className="font-semibold text-nx-text">Week {module.week}: {module.title}</p>
+                            <p className="text-nx-text0 text-[12px] mt-0.5">{module.description}</p>
                           </div>
                           <span className="text-[12px] bg-emerald-500/10 text-emerald-300 px-2 py-1 rounded border border-emerald-500/30 whitespace-nowrap">
                             {module.topicCount} topics
@@ -293,9 +300,9 @@ const Verify = () => {
                 </div>
               )}
 
-              <button
+              <button type="button"
                 onClick={() => { setResult(null); setCredentialId(''); inputRef.current?.focus(); }}
-                className="text-xs text-slate-500 hover:text-slate-300 transition font-semibold"
+                className="text-xs text-nx-text0 hover:text-nx-text transition font-semibold"
               >
                 Verify another credential
               </button>
@@ -320,59 +327,59 @@ const Verify = () => {
                     <h4 className="text-emerald-400 font-extrabold text-sm uppercase tracking-wider">
                       Credential Verified
                     </h4>
-                    <p className="text-slate-400 text-[12px] font-mono tracking-tight mt-0.5 break-all">
+                    <p className="text-nx-text-muted text-[12px] font-mono tracking-tight mt-0.5 break-all">
                       {credentialId.trim().toUpperCase()}
                     </p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4 text-xs">
-                  <div className="p-3.5 rounded-lg bg-slate-950/50 border border-slate-900">
-                    <span className="text-slate-500 block text-[12px] uppercase tracking-wider font-semibold">Certificate Type</span>
-                    <span className="font-bold text-white text-sm mt-0.5 block">{result.credentialTitle || 'Internship Completion Certificate'}</span>
+                  <div className="p-3.5 rounded-lg bg-nx-raised border border-nx-border">
+                    <span className="text-nx-text0 block text-[12px] uppercase tracking-wider font-semibold">Certificate Type</span>
+                    <span className="font-bold text-nx-text text-sm mt-0.5 block">{result.credentialTitle || 'Internship Completion Certificate'}</span>
                   </div>
-                  <div className="p-3.5 rounded-lg bg-slate-950/50 border border-slate-900">
-                    <span className="text-slate-500 block text-[12px] uppercase tracking-wider font-semibold">Status</span>
+                  <div className="p-3.5 rounded-lg bg-nx-raised border border-nx-border">
+                    <span className="text-nx-text0 block text-[12px] uppercase tracking-wider font-semibold">Status</span>
                     <span className="font-bold text-emerald-400 text-sm mt-0.5 block">VERIFIED</span>
                   </div>
-                  <div className="p-3.5 rounded-lg bg-slate-950/50 border border-slate-900">
-                    <span className="text-slate-500 block text-[12px] uppercase tracking-wider font-semibold">Candidate Name</span>
-                    <span className="font-bold text-white text-sm mt-0.5 block">{result.candidateName}</span>
+                  <div className="p-3.5 rounded-lg bg-nx-raised border border-nx-border">
+                    <span className="text-nx-text0 block text-[12px] uppercase tracking-wider font-semibold">Candidate Name</span>
+                    <span className="font-bold text-nx-text text-sm mt-0.5 block">{result.candidateName}</span>
                   </div>
-                  <div className="p-3.5 rounded-lg bg-slate-950/50 border border-slate-900">
-                    <span className="text-slate-500 block text-[12px] uppercase tracking-wider font-semibold">Internship</span>
-                    <span className="font-bold text-white text-sm mt-0.5 block">{result.programTitle}</span>
+                  <div className="p-3.5 rounded-lg bg-nx-raised border border-nx-border">
+                    <span className="text-nx-text0 block text-[12px] uppercase tracking-wider font-semibold">Internship</span>
+                    <span className="font-bold text-nx-text text-sm mt-0.5 block">{result.programTitle}</span>
                   </div>
-                  <div className="p-3.5 rounded-lg bg-slate-950/50 border border-slate-900">
-                    <span className="text-slate-500 block text-[12px] uppercase tracking-wider font-semibold">Domain</span>
-                    <span className="font-bold text-amber-400 text-sm mt-0.5 block">{result.domain}</span>
+                  <div className="p-3.5 rounded-lg bg-nx-raised border border-nx-border">
+                    <span className="text-nx-text0 block text-[12px] uppercase tracking-wider font-semibold">Domain</span>
+                    <span className="font-bold text-nx-primary text-sm mt-0.5 block">{result.domain}</span>
                   </div>
-                  <div className="p-3.5 rounded-lg bg-slate-950/50 border border-slate-900">
-                    <span className="text-slate-500 block text-[12px] uppercase tracking-wider font-semibold">Role</span>
-                    <span className="font-bold text-white text-sm mt-0.5 block">{result.role}</span>
+                  <div className="p-3.5 rounded-lg bg-nx-raised border border-nx-border">
+                    <span className="text-nx-text0 block text-[12px] uppercase tracking-wider font-semibold">Role</span>
+                    <span className="font-bold text-nx-text text-sm mt-0.5 block">{result.role}</span>
                   </div>
-                  <div className="p-3.5 rounded-lg bg-slate-950/50 border border-slate-900">
-                    <span className="text-slate-500 block text-[12px] uppercase tracking-wider font-semibold">Duration</span>
-                    <span className="font-bold text-white text-sm mt-0.5 block">{result.duration || '—'}</span>
+                  <div className="p-3.5 rounded-lg bg-nx-raised border border-nx-border">
+                    <span className="text-nx-text0 block text-[12px] uppercase tracking-wider font-semibold">Duration</span>
+                    <span className="font-bold text-nx-text text-sm mt-0.5 block">{result.duration || '—'}</span>
                   </div>
-                  <div className="p-3.5 rounded-lg bg-slate-950/50 border border-slate-900">
-                    <span className="text-slate-500 block text-[12px] uppercase tracking-wider font-semibold">Internship Period</span>
-                    <span className="font-bold text-white text-sm mt-0.5 block">{result.startDate} – {result.endDate}</span>
+                  <div className="p-3.5 rounded-lg bg-nx-raised border border-nx-border">
+                    <span className="text-nx-text0 block text-[12px] uppercase tracking-wider font-semibold">Internship Period</span>
+                    <span className="font-bold text-nx-text text-sm mt-0.5 block">{result.startDate} – {result.endDate}</span>
                   </div>
-                  <div className="p-3.5 rounded-lg bg-slate-950/50 border border-slate-900">
-                    <span className="text-slate-500 block text-[12px] uppercase tracking-wider font-semibold">Issued By</span>
-                    <span className="font-bold text-amber-400 text-sm mt-0.5 block">{result.issuedBy || 'EduNexus Pro'}</span>
+                  <div className="p-3.5 rounded-lg bg-nx-raised border border-nx-border">
+                    <span className="text-nx-text0 block text-[12px] uppercase tracking-wider font-semibold">Issued By</span>
+                    <span className="font-bold text-nx-primary text-sm mt-0.5 block">{result.issuedBy || 'EduNexus Pro'}</span>
                   </div>
-                  <div className="p-3.5 rounded-lg bg-slate-950/50 border border-slate-900">
-                    <span className="text-slate-500 block text-[12px] uppercase tracking-wider font-semibold">Credential ID</span>
-                    <span className="font-bold text-white text-sm mt-0.5 block break-all font-mono">{credentialId.trim().toUpperCase()}</span>
+                  <div className="p-3.5 rounded-lg bg-nx-raised border border-nx-border">
+                    <span className="text-nx-text0 block text-[12px] uppercase tracking-wider font-semibold">Credential ID</span>
+                    <span className="font-bold text-nx-text text-sm mt-0.5 block break-all font-mono">{credentialId.trim().toUpperCase()}</span>
                   </div>
                 </div>
               </div>
 
-              <button
+              <button type="button"
                 onClick={() => { setResult(null); setCredentialId(''); inputRef.current?.focus(); }}
-                className="text-xs text-slate-500 hover:text-slate-300 transition font-semibold"
+                className="text-xs text-nx-text0 hover:text-nx-text transition font-semibold"
               >
                 Verify another credential
               </button>
@@ -390,45 +397,45 @@ const Verify = () => {
             >
               <div className="p-5 rounded-xl border border-amber-500/20 bg-amber-500/5">
                 <div className="flex items-center gap-3 pb-4 border-b border-amber-500/20">
-                  <div className="p-2.5 bg-amber-500/10 rounded-xl text-amber-400 shrink-0">
+                  <div className="p-2.5 bg-amber-500/10 rounded-xl text-nx-primary shrink-0">
                     <ShieldAlert size={28} />
                   </div>
                   <div>
-                    <h4 className="text-amber-400 font-extrabold text-sm uppercase tracking-wider">
+                    <h4 className="text-nx-primary font-extrabold text-sm uppercase tracking-wider">
                       Pending Verification
                     </h4>
-                    <p className="text-slate-400 text-[12px] font-mono tracking-tight mt-0.5 break-all">
+                    <p className="text-nx-text-muted text-[12px] font-mono tracking-tight mt-0.5 break-all">
                       {credentialId.trim().toUpperCase()}
                     </p>
                   </div>
                 </div>
 
                 <div className="space-y-3 mt-4 text-xs">
-                  <div className="p-3.5 rounded-lg bg-slate-950/50 border border-slate-900">
-                    <span className="text-slate-500 block text-[12px] uppercase tracking-wider font-semibold">Status</span>
-                    <span className="font-bold text-amber-400 text-sm mt-0.5 block">{result.auditStatus}</span>
+                  <div className="p-3.5 rounded-lg bg-nx-raised border border-nx-border">
+                    <span className="text-nx-text0 block text-[12px] uppercase tracking-wider font-semibold">Status</span>
+                    <span className="font-bold text-nx-primary text-sm mt-0.5 block">{result.auditStatus}</span>
                   </div>
                   {/* Internship credentials carry no courseName and no PII (issue #102) */}
                   {result.certificateType === 'INTERNSHIP' ? (
-                    <div className="p-3.5 rounded-lg bg-slate-950/50 border border-slate-900">
-                      <span className="text-slate-500 block text-[12px] uppercase tracking-wider font-semibold">Certificate Type</span>
-                      <span className="font-bold text-white text-sm mt-0.5 block">{result.credentialTitle || 'Internship Completion Certificate'}</span>
+                    <div className="p-3.5 rounded-lg bg-nx-raised border border-nx-border">
+                      <span className="text-nx-text0 block text-[12px] uppercase tracking-wider font-semibold">Certificate Type</span>
+                      <span className="font-bold text-nx-text text-sm mt-0.5 block">{result.credentialTitle || 'Internship Completion Certificate'}</span>
                     </div>
                   ) : (
-                    <div className="p-3.5 rounded-lg bg-slate-950/50 border border-slate-900">
-                      <span className="text-slate-500 block text-[12px] uppercase tracking-wider font-semibold">Course</span>
-                      <span className="font-bold text-white text-sm mt-0.5 block">{result.courseName}</span>
+                    <div className="p-3.5 rounded-lg bg-nx-raised border border-nx-border">
+                      <span className="text-nx-text0 block text-[12px] uppercase tracking-wider font-semibold">Course</span>
+                      <span className="font-bold text-nx-text text-sm mt-0.5 block">{result.courseName}</span>
                     </div>
                   )}
-                  <p className="text-slate-400 leading-relaxed pt-1">
+                  <p className="text-nx-text-muted leading-relaxed pt-1">
                     {result.message || 'This credential has been issued but is awaiting official verification by the EduNexus Pro administration. Please check back later.'}
                   </p>
                 </div>
               </div>
 
-              <button
+              <button type="button"
                 onClick={() => { setResult(null); setCredentialId(''); inputRef.current?.focus(); }}
-                className="text-xs text-slate-500 hover:text-slate-300 transition font-semibold"
+                className="text-xs text-nx-text0 hover:text-nx-text transition font-semibold"
               >
                 Verify another credential
               </button>
@@ -448,12 +455,12 @@ const Verify = () => {
                 <ShieldAlert className="text-rose-400 shrink-0 mt-0.5" size={20} />
                 <div>
                   <strong className="text-rose-400 font-bold block mb-0.5">Verification Failed</strong>
-                  <span className="text-slate-400 text-sm">{error}</span>
+                  <span className="text-nx-text-muted text-sm">{error}</span>
                 </div>
               </div>
-              <button
+              <button type="button"
                 onClick={() => { setError(''); inputRef.current?.focus(); }}
-                className="text-xs text-slate-400 hover:text-white transition font-semibold"
+                className="text-xs text-nx-text-muted hover:text-nx-text transition font-semibold"
               >
                 Try again
               </button>

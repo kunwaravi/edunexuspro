@@ -17,6 +17,7 @@ export interface MailOptions {
   subject: string;
   html: string;
   text: string;
+  replyTo?: string;
 }
 
 interface SmtpConfig {
@@ -93,6 +94,7 @@ export const sendMail = async (options: MailOptions): Promise<MailResult> => {
       subject: options.subject,
       text: options.text,
       html: options.html,
+      ...(options.replyTo ? { replyTo: options.replyTo } : {}),
     });
 
     return { sent: true, messageId: info.messageId };

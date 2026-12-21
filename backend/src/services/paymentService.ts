@@ -2,6 +2,17 @@ import prisma from '../lib/prisma';
 import crypto from 'crypto';
 import { getReferralStats } from './authService';
 import { syncEnrollmentFromVerifiedPayment } from './enrollmentService';
+import { notify } from './notificationService';
+import { getCertificateEligibility } from './eligibilityService';
+import { CertificateService } from './certificateService';
+import { logger } from '../lib/logger';
+import { CERTIFICATE_PAYMENT_PURPOSE, getCertificateFee, legacyPaymentRejection } from '../lib/certificatePaymentRules';
+import {
+  canSubmitPaymentProof,
+  getProofSubmissionRejection,
+  canAdminVerifyPayment,
+  getAdminVerifyRejection,
+} from '../lib/paymentState';
 import {
   claimCoupon,
   consumeCouponForPayment,
@@ -34,6 +45,7 @@ export const getPaymentStatus = async (userId: number, courseId: string) => {
     where: {
       userId,
       courseId,
+      purpose: CERTIFICATE_PAYMENT_PURPOSE,
       status: 'VERIFIED'
     }
   });
@@ -47,6 +59,7 @@ export const getPendingPaymentStatus = async (userId: number, courseId: string) 
     where: {
       userId,
       courseId,
+      purpose: CERTIFICATE_PAYMENT_PURPOSE,
       status: { in: ['PENDING', 'PENDING_VERIFICATION'] }
     },
     orderBy: { createdAt: 'desc' }
@@ -61,22 +74,41 @@ export const getPendingPaymentStatus = async (userId: number, courseId: string) 
  * let a caller name their own price. Behaviour unchanged.
  */
 export const createOrder = async (userId: number, courseId: string, amount: number, couponCode?: string) => {
+  // Fetch course details to get the actual certificate fee.
+  const course = await prisma.course.findUnique({
+    where: { id: courseId }
+  });
+  if (!course || !course.isPublished) {
+    return { error: 'Course not found.', status: 404 };
+  }
+
+  // P5-001: payment never unlocks learning. A certificate order can only be
+  // created AFTER learning + quiz + final-exam eligibility is satisfied.
+  const eligibility = await getCertificateEligibility(userId, courseId);
+  if (!eligibility.eligible) {
+    return {
+      error: `Certificate eligibility not met: ${eligibility.missing.join(' ')}`,
+      status: 403,
+    };
+  }
+
   const existingPayment = await prisma.payment.findFirst({
-    where: { userId, courseId, status: { in: ['VERIFIED', 'PENDING', 'PENDING_VERIFICATION'] } }
+    where: {
+      userId,
+      courseId,
+      purpose: CERTIFICATE_PAYMENT_PURPOSE,
+      status: { in: ['VERIFIED', 'PENDING', 'PENDING_VERIFICATION'] },
+    },
   });
 
   if (existingPayment?.status === 'VERIFIED') {
-    return { error: 'Certificate already unlocked for this course.', status: 400 };
+    return { error: 'Certificate payment is already verified for this course.', status: 400 };
   }
   if (existingPayment?.status === 'PENDING' || existingPayment?.status === 'PENDING_VERIFICATION') {
     return { error: 'Payment proof already submitted and is pending admin verification. Please wait.', status: 400 };
   }
 
-  // Fetch course details to get the actual price
-  const course = await prisma.course.findUnique({
-    where: { id: courseId }
-  });
-  const basePrice = course ? course.price : 699;
+  const basePrice = getCertificateFee(course);
 
   // Fetch user's referral code and calculate referral count
   const user = await prisma.user.findUnique({
@@ -134,6 +166,8 @@ export const createOrder = async (userId: number, courseId: string, amount: numb
           courseId,
           amount: finalAmount,
           status,
+          purpose: CERTIFICATE_PAYMENT_PURPOSE,
+          eligibilitySnapshot: eligibility as any,
           couponCode: couponApplied ? couponQuote!.code : null,
           discountAmount: discountRupees,
         }
@@ -189,18 +223,35 @@ export const submitPaymentForVerification = async (
     return { error: 'This payment order does not belong to your account.', status: 403 };
   }
 
+  const legacyError = legacyPaymentRejection(payment.purpose);
+  if (legacyError) {
+    return { error: legacyError, status: 400 };
+  }
+
+  // SECURITY: monotonic state machine. Only a fresh INITIATED order may move to
+  // PENDING; re-submitting must never regress VERIFIED/FAILED/PENDING or
+  // overwrite an existing proof reference.
+  if (!canSubmitPaymentProof(payment.status)) {
+    return { error: getProofSubmissionRejection(payment.status), status: 400 };
+  }
+
   // SECURITY: always route to admin verification — even ₹0 (fully-discounted)
   // orders require manual approval. No order may auto-VERIFY on submit.
   const newStatus = 'PENDING';
-  const updatedPayment = await prisma.payment.update({
-    where: { id: orderId },
+  const updatedPayment = await prisma.payment.updateMany({
+    where: { id: orderId, userId, status: 'INITIATED' },
     data: {
       status: newStatus,
       reference: gatewayReference || `UPI_REF_${crypto.randomBytes(6).toString('hex').toUpperCase()}`
     }
   });
 
-  return { success: true, payment: updatedPayment };
+  if (updatedPayment.count !== 1) {
+    return { error: 'Payment status changed while submitting. Please refresh and try again.', status: 409 };
+  }
+
+  const fresh = await prisma.payment.findUnique({ where: { id: orderId } });
+  return { success: true, payment: fresh };
 };
 
 // Admin manually verifies and approves a payment — unlocks certificate for student
@@ -215,24 +266,78 @@ export const adminVerifyPayment = async (paymentId: string) => {
 
   if (!payment) return { error: 'Payment not found', status: 404 };
 
-  if (payment.status === 'VERIFIED') {
-    return { error: 'Payment is already verified', status: 400 };
+  // P5-001: only certificate-purpose orders are verifiable; legacy course
+  // payments must never unlock a new certificate.
+  const legacyError = legacyPaymentRejection(payment.purpose);
+  if (legacyError) {
+    return { error: legacyError, status: 400 };
   }
 
-  const updatedPayment = await prisma.payment.update({
-    where: { id: paymentId },
-    data: { status: 'VERIFIED' }
-  });
+  // SECURITY: monotonic state machine — cannot verify FAILED/VERIFIED rows.
+  if (!canAdminVerifyPayment(payment.status)) {
+    return { error: getAdminVerifyRejection(payment.status), status: 400 };
+  }
 
-  // The coupon is now permanently consumed. A RESERVED row may only be
-  // consumed here — never by createOrder or proof submission.
-  await consumeCouponForPayment(paymentId);
+  // Re-check eligibility at verification time: payment must never replace the
+  // required learning/exam completion.
+  const eligibility = await getCertificateEligibility(payment.userId, payment.courseId);
+  if (!eligibility.eligible) {
+    return {
+      error: `Student certificate eligibility was not met at verification: ${eligibility.missing.join(' ')}`,
+      status: 409,
+    };
+  }
 
-  // Only the VERIFIED transition activates enrollment. INITIATED / PENDING /
-  // FAILED never reach this code path (adminMarkFailed never sets VERIFIED).
-  await syncEnrollmentFromVerifiedPayment(payment.userId, payment.courseId);
+  try {
+    const updatedPayment = await prisma.$transaction(async (tx) => {
+      // Conditional transition prevents two concurrent admin actions from both
+      // succeeding (the loser rolls back with the coupon/enrollment writes).
+      const changed = await tx.payment.updateMany({
+        where: {
+          id: paymentId,
+          status: { in: ['INITIATED', 'PENDING', 'PENDING_VERIFICATION'] }
+        },
+        data: { status: 'VERIFIED' }
+      });
+      if (changed.count !== 1) {
+        throw new Error('PAYMENT_STATE_CONFLICT');
+      }
 
-  return { success: true, payment: updatedPayment };
+      // The coupon is now permanently consumed. A RESERVED row may only be
+      // consumed here — never by createOrder or proof submission.
+      await consumeCouponForPayment(paymentId, tx);
+
+      // P5-001: certificate payments NEVER unlock learning (learning is free).
+      // Enrollment sync is intentionally not performed here.
+
+      return await tx.payment.findUnique({ where: { id: paymentId } });
+    });
+
+    notify({
+      userId: payment.userId,
+      type: 'PAYMENT_VERIFIED',
+      title: 'Payment verified',
+      message: `Your certificate payment for ${payment.courseId} has been verified.`,
+      link: '/dashboard',
+      dedupeKey: `payment_verified:${paymentId}`,
+      sendEmail: true,
+    });
+
+    // P5-002: admin payment verification triggers idempotent certificate issuance.
+    let certificate = null;
+    try {
+      certificate = await CertificateService.issueForVerifiedPayment(paymentId);
+    } catch (issueErr: any) {
+      logger.error(`Certificate issuance failed after payment ${paymentId} verification: ${issueErr?.message || issueErr}`);
+    }
+
+    return { success: true, payment: updatedPayment, certificate };
+  } catch (error: any) {
+    if (error?.message === 'PAYMENT_STATE_CONFLICT') {
+      return { error: 'Payment status changed while verifying. Please refresh and try again.', status: 409 };
+    }
+    throw error;
+  }
 };
 
 // Admin manually marks a payment as failed (e.g. proof invalid / no UPI received).
@@ -256,6 +361,16 @@ export const adminMarkFailed = async (paymentId: string) => {
   // Failed payment → the reserved coupon returns to the pool. Only RESERVED
   // redemptions are released; a VERIFIED (CONSUMED) coupon stays spent.
   await releaseCouponForPayment(paymentId);
+
+  notify({
+    userId: payment.userId,
+    type: 'PAYMENT_FAILED',
+    title: 'Payment could not be verified',
+    message: `Your payment for ${payment.courseId} was marked failed. Please contact support if this is a mistake.`,
+    link: '/dashboard',
+    dedupeKey: `payment_failed:${paymentId}`,
+    sendEmail: true,
+  });
 
   return { success: true, payment: updatedPayment };
 };

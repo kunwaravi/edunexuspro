@@ -9,6 +9,7 @@ import EmptyState from '../atoms/EmptyState';
 import StatusBadge from '../atoms/StatusBadge';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../ui/Table';
 import { Eye, RefreshCw, Send, Inbox } from 'lucide-react';
+import AdminInternshipProgramsPanel from './admin/AdminInternshipProgramsPanel';
 import {
   APPLICATION_STATUSES,
   APPLICATION_STATUS_LABELS,
@@ -45,9 +46,9 @@ const STATUS_ACTIONS: { status: ApplicationStatus; label: string; danger?: boole
 
 const STATUS_BUTTON_CLASS: Record<'default' | 'danger', string> = {
   default:
-    'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-indigo-400 dark:hover:border-indigo-500/50 hover:text-indigo-600 dark:hover:text-indigo-300',
+    'border-nx-border text-nx-text-muted hover:border-indigo-400 dark:hover:border-indigo-500/50 hover:text-indigo-600 dark:hover:text-indigo-300',
   danger:
-    'border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 hover:border-rose-400',
+    'border-rose-200 dark:border-rose-500/30 text-nx-danger hover:bg-rose-50 dark:hover:bg-rose-500/10 hover:border-rose-400',
 };
 
 /**
@@ -71,6 +72,8 @@ const AdminInternshipsPanel = ({
   onStatusFilterChange,
 }: AdminInternshipsPanelProps) => {
   const { confirmDialog, addToast } = useUI();
+  // P5-005: applications workflow + program catalog management live in one tab.
+  const [view, setView] = useState<'applications' | 'programs'>('applications');
 
   // Real counts straight from GET /admin/stats (zeros are valid values).
   const [stats, setStats] = useState<InternshipStats | null>(null);
@@ -226,7 +229,7 @@ const AdminInternshipsPanel = ({
             onClick={() => handleStatusChange(application, action.status)}
             disabled={isCurrent || updatingId === application.id}
             aria-label={`Mark ${application.applicationCode} as ${APPLICATION_STATUS_LABELS[action.status]}`}
-            className={`px-3 py-1.5 rounded-lg border text-[12px] font-black uppercase tracking-wide transition disabled:opacity-40 disabled:cursor-not-allowed ${
+            className={`px-3 py-1.5 rounded-lg border text-[12px] font-semibold tracking-wide transition disabled:opacity-40 disabled:cursor-not-allowed ${
               STATUS_BUTTON_CLASS[action.danger ? 'danger' : 'default']
             }`}
           >
@@ -239,12 +242,34 @@ const AdminInternshipsPanel = ({
 
   return (
     <div className="space-y-6 animate-fade-in">
+      <div className="inline-flex rounded-xl border border-nx-border bg-nx-raised p-1 gap-1" role="tablist" aria-label="Internship admin view">
+        {(['applications', 'programs'] as const).map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            role="tab"
+            aria-selected={view === tab}
+            onClick={() => setView(tab)}
+            className={`px-4 py-2 rounded-lg text-[12px] font-semibold transition ${
+              view === tab
+                ? 'bg-white dark:bg-nx-raised text-cyan-700 dark:text-cyan-300 shadow-sm'
+                : 'text-nx-text-muted hover:text-slate-900 dark:hover:text-nx-text'
+            }`}
+          >
+            {tab === 'applications' ? 'Applications' : 'Programs'}
+          </button>
+        ))}
+      </div>
+      {view === 'programs' ? (
+        <AdminInternshipProgramsPanel />
+      ) : (
+        <>
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h2 className="text-xl font-black tracking-tight text-slate-900 dark:text-white">
+          <h2 className="text-xl font-extrabold tracking-tight text-nx-text">
             Internship Applications
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-xs text-nx-text-muted mt-1">
             Review applications, move them through the workflow, and send the applicant a response.
           </p>
         </div>
@@ -271,7 +296,7 @@ const AdminInternshipsPanel = ({
               fetchStats();
             }}
             disabled={loading}
-            className="mb-0.5 p-2.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-xl transition-all disabled:opacity-50"
+            className="mb-0.5 p-2.5 bg-nx-raised border border-nx-border text-nx-text-muted hover:text-slate-900 dark:hover:text-nx-text rounded-xl transition-all disabled:opacity-50"
             title="Reload applications"
             aria-label="Reload internship applications"
           >
@@ -283,12 +308,12 @@ const AdminInternshipsPanel = ({
       {/* Real counts by status — GET /admin/stats, zeros included */}
       {statsError ? (
         <div className="rounded-2xl border border-red-500/25 bg-red-500/5 p-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-slate-300">{statsError}</p>
+          <p className="text-xs text-nx-text">{statsError}</p>
           <button
             type="button"
             onClick={fetchStats}
             disabled={statsLoading}
-            className="text-[12px] font-black uppercase tracking-wider text-red-300 hover:text-red-200 transition-colors disabled:opacity-50"
+            className="text-[12px] font-semibold text-red-300 hover:text-red-200 transition-colors disabled:opacity-50"
           >
             {statsLoading ? 'Retrying…' : 'Retry counts'}
           </button>
@@ -305,12 +330,12 @@ const AdminInternshipsPanel = ({
           ].map((tile) => (
             <div
               key={tile.label}
-              className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-3"
+              className="rounded-2xl bg-nx-surface border border-nx-border shadow-sm p-3"
             >
-              <p className="text-[12px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <p className="text-[12px] font-semibold text-nx-text-muted">
                 {tile.label}
               </p>
-              <p className="text-2xl font-black mt-0.5 text-slate-900 dark:text-white">
+              <p className="text-2xl font-black mt-0.5 text-nx-text">
                 {tile.value === undefined ? '—' : tile.value}
               </p>
             </div>
@@ -318,7 +343,7 @@ const AdminInternshipsPanel = ({
         </div>
       )}
 
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      <div className="rounded-2xl bg-nx-surface border border-nx-border shadow-sm overflow-hidden">
         {loading && applications.length === 0 ? (
           <LoadingState label="Loading internship applications…" />
         ) : error ? (
@@ -347,7 +372,7 @@ const AdminInternshipsPanel = ({
         ) : (
           <Table className="text-xs min-w-[900px]">
             <TableHeader>
-              <TableRow className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 text-[12px] uppercase font-black tracking-wider text-slate-500 dark:text-slate-400">
+              <TableRow className="border-b border-nx-border bg-nx-raised/40 text-[12px] uppercase font-black tracking-wider text-nx-text-muted">
                 <TableHead className="py-3 px-4">Application ID</TableHead>
                 <TableHead className="py-3 px-4">Student</TableHead>
                 <TableHead className="py-3 px-4">Program</TableHead>
@@ -356,23 +381,23 @@ const AdminInternshipsPanel = ({
                 <TableHead className="py-3 px-4 text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+            <TableBody className="divide-y divide-slate-100 dark:divide-nx-border/60">
               {applications.map((application) => (
                 <TableRow
                   key={application.id}
-                  className="align-top text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900/40 transition"
+                  className="align-top text-nx-text-muted hover:bg-slate-50 dark:hover:bg-nx-surface transition"
                 >
                   <TableCell className="py-3.5 px-4">
                     <div className="font-mono text-[12px] text-cyan-700 dark:text-cyan-400 font-bold whitespace-nowrap">
                       {application.applicationCode}
                     </div>
-                    <div className="text-[12px] text-slate-400 dark:text-slate-500">#{application.id}</div>
+                    <div className="text-[12px] text-nx-text-muted dark:text-nx-text0">#{application.id}</div>
                   </TableCell>
                   <TableCell className="py-3.5 px-4">
-                    <div className="font-bold text-slate-900 dark:text-white min-w-[150px]">
+                    <div className="font-bold text-nx-text min-w-[150px]">
                       {application.fullName}
                     </div>
-                    <div className="text-[12px] text-slate-500 dark:text-slate-400 font-mono break-all">
+                    <div className="text-[12px] text-nx-text-muted font-mono break-all">
                       {application.user?.email || application.email}
                     </div>
                   </TableCell>
@@ -381,7 +406,7 @@ const AdminInternshipsPanel = ({
                       {application.program?.title || 'Program unavailable'}
                     </div>
                     {application.program && (
-                      <div className="text-[12px] text-slate-400 dark:text-slate-500">
+                      <div className="text-[12px] text-nx-text-muted dark:text-nx-text0">
                         {application.program.duration} · {application.program.mode}
                       </div>
                     )}
@@ -398,7 +423,7 @@ const AdminInternshipsPanel = ({
                         type="button"
                         onClick={() => openDetail(application)}
                         aria-label={`View application ${application.applicationCode}`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-indigo-400 dark:hover:border-indigo-500/50 hover:text-indigo-600 dark:hover:text-indigo-300 text-[12px] font-black uppercase tracking-wide transition"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-nx-border text-nx-text-muted hover:border-indigo-400 dark:hover:border-indigo-500/50 hover:text-indigo-600 dark:hover:text-indigo-300 text-[12px] font-semibold tracking-wide transition"
                       >
                         <Eye size={13} aria-hidden="true" /> View
                       </button>
@@ -419,24 +444,24 @@ const AdminInternshipsPanel = ({
         closeOnBackdrop={false}
         title={selected ? `Application ${selected.applicationCode}` : 'Application'}
         size="xl"
-        backdropClassName="bg-slate-950/80 backdrop-blur-sm"
-        className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-2xl text-slate-700 dark:text-slate-300"
+        backdropClassName="bg-nx-bg backdrop-blur-sm"
+        className="bg-nx-surface border-nx-border rounded-2xl text-nx-text-muted"
         busy={sending}
       >
         {selected && (
           <div className="flex flex-col max-h-[88vh]">
-            <div className="flex flex-wrap items-start justify-between gap-3 p-6 pb-4 border-b border-slate-200 dark:border-slate-800">
+            <div className="flex flex-wrap items-start justify-between gap-3 p-6 pb-4 border-b border-nx-border">
               <div className="min-w-0">
-                <h3 className="text-base font-black text-slate-900 dark:text-white uppercase tracking-wider">
+                <h3 className="text-base font-extrabold text-nx-text tracking-wider">
                   {selected.fullName}
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono break-all">
+                <p className="text-xs text-nx-text-muted mt-0.5 font-mono break-all">
                   {selected.applicationCode} · {selected.user?.email || selected.email}
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 <StatusBadge status={selected.status} />
-                <span className="text-[12px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <span className="text-[12px] font-semibold text-nx-text-muted">
                   Email: <StatusBadge status={selected.responseEmailStatus} />
                 </span>
               </div>
@@ -444,55 +469,55 @@ const AdminInternshipsPanel = ({
 
             <div className="p-6 space-y-5 overflow-y-auto">
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 p-3">
-                  <dt className="text-[12px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Program</dt>
-                  <dd className="mt-1 font-semibold text-slate-900 dark:text-slate-200">
+                <div className="rounded-xl border border-nx-border bg-nx-raised/40 p-3">
+                  <dt className="text-[12px] font-semibold text-nx-text-muted">Program</dt>
+                  <dd className="mt-1 font-semibold text-slate-900 dark:text-nx-text">
                     {selected.program?.title || 'Program unavailable'}
                   </dd>
                   {selected.program && (
-                    <dd className="text-[12px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    <dd className="text-[12px] text-nx-text-muted mt-0.5">
                       {selected.program.duration} · {selected.program.mode}
                     </dd>
                   )}
                 </div>
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 p-3">
-                  <dt className="text-[12px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Applied / Updated</dt>
-                  <dd className="mt-1 text-slate-700 dark:text-slate-300">
+                <div className="rounded-xl border border-nx-border bg-nx-raised/40 p-3">
+                  <dt className="text-[12px] font-semibold text-nx-text-muted">Applied / Updated</dt>
+                  <dd className="mt-1 text-nx-text-muted">
                     {formatInternshipDateTime(selected.createdAt)}
                   </dd>
-                  <dd className="text-[12px] text-slate-500 dark:text-slate-400">
+                  <dd className="text-[12px] text-nx-text-muted">
                     last change {formatInternshipDateTime(selected.updatedAt)}
                   </dd>
                 </div>
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 p-3">
-                  <dt className="text-[12px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Phone</dt>
-                  <dd className="mt-1 text-slate-700 dark:text-slate-300">{selected.phone || 'Not provided'}</dd>
+                <div className="rounded-xl border border-nx-border bg-nx-raised/40 p-3">
+                  <dt className="text-[12px] font-semibold text-nx-text-muted">Phone</dt>
+                  <dd className="mt-1 text-nx-text-muted">{selected.phone || 'Not provided'}</dd>
                 </div>
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 p-3">
-                  <dt className="text-[12px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Education / Qualification</dt>
-                  <dd className="mt-1 text-slate-700 dark:text-slate-300 whitespace-pre-wrap">
+                <div className="rounded-xl border border-nx-border bg-nx-raised/40 p-3">
+                  <dt className="text-[12px] font-semibold text-nx-text-muted">Education / Qualification</dt>
+                  <dd className="mt-1 text-nx-text-muted whitespace-pre-wrap">
                     {selected.qualification}
                   </dd>
                 </div>
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 p-3 sm:col-span-2">
-                  <dt className="text-[12px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Relevant Skills</dt>
-                  <dd className="mt-1 text-slate-700 dark:text-slate-300 whitespace-pre-wrap">{selected.skills}</dd>
+                <div className="rounded-xl border border-nx-border bg-nx-raised/40 p-3 sm:col-span-2">
+                  <dt className="text-[12px] font-semibold text-nx-text-muted">Relevant Skills</dt>
+                  <dd className="mt-1 text-nx-text-muted whitespace-pre-wrap">{selected.skills}</dd>
                 </div>
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 p-3 sm:col-span-2">
-                  <dt className="text-[12px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Introduction</dt>
-                  <dd className="mt-1 text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
+                <div className="rounded-xl border border-nx-border bg-nx-raised/40 p-3 sm:col-span-2">
+                  <dt className="text-[12px] font-semibold text-nx-text-muted">Introduction</dt>
+                  <dd className="mt-1 text-nx-text-muted whitespace-pre-wrap leading-relaxed">
                     {selected.introduction}
                   </dd>
                 </div>
                 {selected.portfolioUrl && (
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 p-3 sm:col-span-2">
-                    <dt className="text-[12px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Portfolio / GitHub / LinkedIn</dt>
+                  <div className="rounded-xl border border-nx-border bg-nx-raised/40 p-3 sm:col-span-2">
+                    <dt className="text-[12px] font-semibold text-nx-text-muted">Portfolio / GitHub / LinkedIn</dt>
                     <dd className="mt-1">
                       <a
                         href={selected.portfolioUrl}
                         target="_blank"
                         rel="noreferrer noopener"
-                        className="text-indigo-600 dark:text-blue-400 hover:underline break-all"
+                        className="text-nx-signal hover:underline break-all"
                       >
                         {selected.portfolioUrl}
                       </a>
@@ -500,17 +525,17 @@ const AdminInternshipsPanel = ({
                   </div>
                 )}
                 {selected.message && (
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 p-3 sm:col-span-2">
-                    <dt className="text-[12px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Applicant Message</dt>
-                    <dd className="mt-1 text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
+                  <div className="rounded-xl border border-nx-border bg-nx-raised/40 p-3 sm:col-span-2">
+                    <dt className="text-[12px] font-semibold text-nx-text-muted">Applicant Message</dt>
+                    <dd className="mt-1 text-nx-text-muted whitespace-pre-wrap leading-relaxed">
                       {selected.message}
                     </dd>
                   </div>
                 )}
               </dl>
 
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-2">
-                <p className="text-[12px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <div className="rounded-xl border border-nx-border p-4 space-y-2">
+                <p className="text-[12px] font-semibold text-nx-text-muted">
                   Move to another status
                 </p>
                 {renderStatusActions(selected, true)}
@@ -519,11 +544,11 @@ const AdminInternshipsPanel = ({
               <div className="space-y-2">
                 <label
                   htmlFor="admin-internship-response"
-                  className="text-[12px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400"
+                  className="text-[12px] font-semibold text-nx-text-muted"
                 >
                   Admin Response
                 </label>
-                <textarea
+                <textarea aria-label="Write the response the applicant will see. This is saved even if the notification email cannot be sent."
                   id="admin-internship-response"
                   rows={5}
                   value={responseText}
@@ -535,36 +560,36 @@ const AdminInternshipsPanel = ({
                   aria-invalid={responseError ? true : undefined}
                   aria-describedby={responseError ? 'admin-internship-response-error' : 'admin-internship-response-hint'}
                   placeholder="Write the response the applicant will see. This is saved even if the notification email cannot be sent."
-                  className={`w-full bg-slate-50 dark:bg-slate-950 border rounded-xl px-4 py-3 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 leading-relaxed focus:outline-none transition ${
+                  className={`w-full bg-nx-raised border rounded-xl px-4 py-3 text-xs text-nx-text placeholder:text-nx-text-subtle dark:placeholder:text-nx-text-subtle leading-relaxed focus:outline-none transition ${
                     responseError
                       ? 'border-red-500/60 focus:border-red-500'
-                      : 'border-slate-200 dark:border-slate-800 focus:border-cyan-500'
+                      : 'border-nx-border focus:border-cyan-500'
                   }`}
                 />
                 {responseError ? (
                   <p
                     id="admin-internship-response-error"
                     role="alert"
-                    className="text-red-600 dark:text-red-400 text-[12px] font-semibold"
+                    className="text-nx-danger text-[12px] font-semibold"
                   >
                     ⚠ {responseError}
                   </p>
                 ) : (
-                  <p id="admin-internship-response-hint" className="text-[12px] text-slate-500 dark:text-slate-400">
+                  <p id="admin-internship-response-hint" className="text-[12px] text-nx-text-muted">
                     {responseText.trim().length}/5000 characters. Sending also attempts the notification email.
                   </p>
                 )}
 
                 {selected.adminResponse && (
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 p-3 space-y-1">
-                    <p className="text-[12px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <div className="rounded-xl border border-nx-border bg-nx-raised/40 p-3 space-y-1">
+                    <p className="text-[12px] font-semibold text-nx-text-muted">
                       Currently stored response
                     </p>
-                    <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
+                    <p className="text-xs text-nx-text-muted whitespace-pre-wrap leading-relaxed">
                       {selected.adminResponse}
                     </p>
                     {selected.respondedAt && (
-                      <p className="text-[12px] text-slate-500 dark:text-slate-400">
+                      <p className="text-[12px] text-nx-text-muted">
                         Sent on {formatInternshipDateTime(selected.respondedAt)}
                       </p>
                     )}
@@ -579,7 +604,7 @@ const AdminInternshipsPanel = ({
                   className={`rounded-xl border p-4 text-xs leading-relaxed font-semibold ${
                     sendResult.sent
                       ? 'border-emerald-500/30 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300'
-                      : 'border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-300'
+                      : 'border-amber-500/30 bg-amber-500/5 text-nx-primary'
                   }`}
                 >
                   {sendResult.message}
@@ -587,12 +612,12 @@ const AdminInternshipsPanel = ({
               )}
             </div>
 
-            <div className="flex flex-col sm:flex-row sm:justify-end gap-3 p-6 pt-4 border-t border-slate-200 dark:border-slate-800">
+            <div className="flex flex-col sm:flex-row sm:justify-end gap-3 p-6 pt-4 border-t border-nx-border">
               <button
                 type="button"
                 onClick={closeDetail}
                 disabled={sending}
-                className="px-4 py-2 border border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-bold uppercase transition disabled:opacity-50"
+                className="px-4 py-2 border border-nx-border hover:border-slate-400 dark:hover:border-nx-border-strong text-nx-text-muted rounded-xl text-xs font-semibold transition disabled:opacity-50"
               >
                 Close
               </button>
@@ -600,7 +625,7 @@ const AdminInternshipsPanel = ({
                 type="button"
                 onClick={handleSendResponse}
                 disabled={sending || !responseText.trim()}
-                className="inline-flex items-center justify-center gap-2 px-6 py-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white rounded-xl text-xs font-black uppercase tracking-wider transition shadow disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex items-center justify-center gap-2 px-6 py-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white rounded-xl text-xs font-semibold transition shadow disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Send size={14} aria-hidden="true" />
                 {sending ? 'Saving…' : 'Save Response & Send Email'}
@@ -609,6 +634,8 @@ const AdminInternshipsPanel = ({
           </div>
         )}
       </Dialog>
+        </>
+      )}
     </div>
   );
 };

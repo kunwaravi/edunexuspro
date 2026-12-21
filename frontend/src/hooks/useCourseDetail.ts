@@ -73,7 +73,11 @@ export const useCourseDetail = (courseId: string | undefined) => {
   }, [courseId]);
 
   const fetchPaymentStatus = useCallback(async () => {
-    if (!resolvedId || !user) return;
+    if (!resolvedId || !user) {
+      setIsPaid(false);
+      setCheckingPayment(false);
+      return;
+    }
     setCheckingPayment(true);
     try {
       const res = await api.get(`/payments/status/${resolvedId}`);
@@ -91,6 +95,15 @@ export const useCourseDetail = (courseId: string | undefined) => {
 
   const fetchModuleDetails = useCallback(async () => {
     if (!resolvedId || weeks.length === 0) return;
+    if (!user) {
+      // Public course overview: anonymous visitors see the syllabus only.
+      // Lesson content requires sign-in (free account).
+      moduleAbortRef.current?.abort();
+      setModuleAccessDenied(false);
+      setActiveModuleDetail(null);
+      setLoadingDetails(false);
+      return;
+    }
     moduleAbortRef.current?.abort();
     const controller = new AbortController();
     moduleAbortRef.current = controller;
@@ -122,7 +135,7 @@ export const useCourseDetail = (courseId: string | undefined) => {
         setLoadingDetails(false);
       }
     }
-  }, [resolvedId, weeks, activeWeekIndex]);
+  }, [resolvedId, weeks, activeWeekIndex, user]);
 
   useEffect(() => {
     fetchSyllabus();

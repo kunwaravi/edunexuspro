@@ -33,9 +33,21 @@ jobs:
         run: npm run build
         working-directory: backend
 
-      # - name: Run Jest test suite
-      #   run: npm run test
-      #   working-directory: backend
+      - name: Validate Prisma schema
+        run: npx prisma validate
+        working-directory: backend
+
+      - name: Run unit test suite
+        run: npm test
+        working-directory: backend
+
+      - name: Validate content files
+        run: npm run validate:content
+        working-directory: backend
+
+      - name: Validate challenge seeds against runner
+        run: npm run validate:challenges
+        working-directory: backend
 
   frontend-ci:
     name: Frontend CI
@@ -59,6 +71,14 @@ jobs:
         run: npm run lint
         working-directory: frontend
 
+      - name: Check design system tokens/contrast
+        run: npm run check:design
+        working-directory: frontend
+
       - name: Run compilation build
         run: npm run build
+        working-directory: frontend
+
+      - name: Check performance budgets
+        run: npm run check:perf
         working-directory: frontend

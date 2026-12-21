@@ -754,6 +754,7 @@ async function seedChallengeBlocks() {
         seedCode: c.seedCode,
         solutionCode: c.solutionCode ?? null,
         testCode: c.testCode,
+        hints: c.hints ?? [],
         order: c.order,
         isPublished: true
       },
@@ -768,6 +769,7 @@ async function seedChallengeBlocks() {
         seedCode: c.seedCode,
         solutionCode: c.solutionCode ?? null,
         testCode: c.testCode,
+        hints: c.hints ?? [],
         order: c.order,
         isPublished: true
       }
@@ -954,9 +956,9 @@ async function main() {
   await seedChallengeBlocks();
 
   // Seed default admin account — SECURITY (#100): fail fast if credentials are
-  // not provided. The old `|| "admin@nexus.com"` / `|| "admin123"` fallbacks
-  // created a publicly-known admin account whenever the env vars were unset or
-  // empty (prod compose passed an empty ADMIN_PASSWORD, truthy → fallback hit).
+  // not provided. The old hardcoded email/password fallbacks created a
+  // publicly-known admin account whenever the env vars were unset or empty
+  // (prod compose passed an empty ADMIN_PASSWORD, truthy → fallback hit).
   const adminEmail = process.env.ADMIN_EMAIL;
   const adminPassword = process.env.ADMIN_PASSWORD;
   if (!adminEmail || !adminPassword) {

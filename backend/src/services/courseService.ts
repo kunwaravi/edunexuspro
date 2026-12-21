@@ -1,5 +1,6 @@
 import prisma from '../lib/prisma';
 import { notFoundTo404 } from '../middleware/errorHandler';
+import { buildCatalogWhere, normalizeCatalogPaging } from '../lib/catalogSearch';
 
 // Phase 1 catalog field set (single source for list + detail).
 const CATALOG_FIELDS = {
@@ -32,12 +33,12 @@ const CATALOG_FIELDS = {
 } as const;
 
 /** Published catalog courses. moduleCount is DERIVED from the Module table. */
-export const getCatalogCourses = async (categorySlug?: string) => {
+export const getCatalogCourses = async (
+  categorySlug?: string,
+  filters: { search?: string; difficulty?: string } = {}
+) => {
   const courses = await prisma.course.findMany({
-    where: {
-      isPublished: true,
-      ...(categorySlug ? { category: { slug: categorySlug } } : {})
-    },
+    where: buildCatalogWhere({ categorySlug, search: filters.search, difficulty: filters.difficulty }),
     select: {
       ...CATALOG_FIELDS,
       _count: { select: { modules: true } }
@@ -50,6 +51,50 @@ export const getCatalogCourses = async (categorySlug?: string) => {
     moduleCount: c._count.modules,
     _count: undefined
   }));
+};
+
+/** Paginated public catalog endpoint (server-side search/filter/pagination). */
+export const getCatalogPage = async (input: {
+  categorySlug?: string;
+  search?: string;
+  difficulty?: string;
+  page?: string;
+  limit?: string;
+}) => {
+  const { page, limit, skip } = normalizeCatalogPaging(input.page, input.limit);
+  const where = buildCatalogWhere({
+    categorySlug: input.categorySlug,
+    search: input.search,
+    difficulty: input.difficulty,
+  });
+
+  const [courses, total] = await Promise.all([
+    prisma.course.findMany({
+      where,
+      select: {
+        ...CATALOG_FIELDS,
+        _count: { select: { modules: true } },
+      },
+      orderBy: [{ featured: 'desc' }, { createdAt: 'asc' }],
+      skip,
+      take: limit,
+    }),
+    prisma.course.count({ where }),
+  ]);
+
+  return {
+    courses: courses.map((c) => ({
+      ...c,
+      moduleCount: c._count.modules,
+      _count: undefined,
+    })),
+    meta: {
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
+  };
 };
 
 export const getModuleByWeek = async (courseId: string, week: number, userId?: number) => {
@@ -100,7 +145,7 @@ export const getModuleByWeek = async (courseId: string, week: number, userId?: n
 /** Public detail for a course addressed by its slug OR legacy id (backward compatible). */
 export const getPublicCourseDetails = async (slugOrId: string) => {
   const course = await prisma.course.findFirst({
-    where: { OR: [{ slug: slugOrId }, { id: slugOrId }] },
+    where: { isPublished: true, OR: [{ slug: slugOrId }, { id: slugOrId }] },
     include: {
       category: { select: { slug: true, name: true } },
       modules: {

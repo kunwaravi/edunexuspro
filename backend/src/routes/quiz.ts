@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import prisma from '../lib/prisma';
 import * as quizService from '../services/quizService';
-import { requireEnrollment } from '../services/enrollmentService';
 import { authenticateToken, isAdmin } from '../middleware/auth';
 import { validate, quizSubmissionSchema, createQuestionSchema } from '../middleware/validation';
 
@@ -26,7 +25,6 @@ router.get('/questions/topic/:topicId', authenticateToken, async (req: any, res:
     if (!topic) {
       return res.status(404).json({ message: 'Quiz for this topic not found' });
     }
-    if (!(await requireEnrollment(req, res, topic.module.courseId))) return;
 
     const quizData = await quizService.getTopicQuizQuestions(topicId);
 
@@ -48,8 +46,6 @@ router.get('/questions/:courseId/:week', authenticateToken, async (req: any, res
     const { courseId, week } = req.params;
     const weekNum = parseInt(week);
 
-    if (!(await requireEnrollment(req, res, courseId))) return;
-
     const quizData = await quizService.getQuizQuestions(courseId, weekNum);
 
     if (!quizData) {
@@ -57,6 +53,23 @@ router.get('/questions/:courseId/:week', authenticateToken, async (req: any, res
     }
 
     res.json(quizData);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /api/quiz/history - Current user's quiz attempt history (all attempts: pass + fail)
+router.get('/history', authenticateToken, async (req: any, res: any, next: any) => {
+  try {
+    const courseId = typeof req.query.courseId === 'string' && req.query.courseId ? req.query.courseId : undefined;
+    const weekRaw = typeof req.query.week === 'string' ? parseInt(req.query.week, 10) : undefined;
+    const limitRaw = typeof req.query.limit === 'string' ? parseInt(req.query.limit, 10) : undefined;
+    const history = await quizService.getQuizHistory(req.user.id, {
+      courseId,
+      week: Number.isFinite(weekRaw as number) ? (weekRaw as number) : undefined,
+      limit: Number.isFinite(limitRaw as number) ? (limitRaw as number) : undefined,
+    });
+    res.json(history);
   } catch (error) {
     next(error);
   }
@@ -72,8 +85,6 @@ router.post('/submit', authenticateToken, validate(quizSubmissionSchema), async 
     const weekNum = parseInt(week);
     const userIdNum = req.user.id; // from JWT, body userId is ignored
     const topicIdNum = topicId ? parseInt(topicId) : undefined;
-
-    if (!(await requireEnrollment(req, res, courseId))) return;
 
     const submissionResult = await quizService.submitQuiz(userIdNum, courseId, weekNum, answers, topicIdNum);
 
@@ -91,9 +102,9 @@ router.post('/submit', authenticateToken, validate(quizSubmissionSchema), async 
 router.post('/module/:moduleId/question', authenticateToken, isAdmin, validate(createQuestionSchema), async (req: any, res: any, next: any) => {
   try {
     const moduleId = parseInt(req.params.moduleId);
-    const { text, options, correctAnswer } = req.body;
+    const { text, options, correctAnswer, explanation } = req.body;
 
-    const newQuestion = await quizService.createQuizQuestion(moduleId, { text, options, correctAnswer });
+    const newQuestion = await quizService.createQuizQuestion(moduleId, { text, options, correctAnswer, explanation });
     res.status(201).json(newQuestion);
   } catch (error) {
     next(error);
@@ -104,9 +115,9 @@ router.post('/module/:moduleId/question', authenticateToken, isAdmin, validate(c
 router.put('/question/:questionId', authenticateToken, isAdmin, async (req: any, res: any, next: any) => {
   try {
     const questionId = parseInt(req.params.questionId);
-    const { text, options, correctAnswer } = req.body;
+    const { text, options, correctAnswer, explanation } = req.body;
 
-    const updatedQuestion = await quizService.updateQuizQuestion(questionId, { text, options, correctAnswer });
+    const updatedQuestion = await quizService.updateQuizQuestion(questionId, { text, options, correctAnswer, explanation });
     res.json(updatedQuestion);
   } catch (error) {
     next(error);

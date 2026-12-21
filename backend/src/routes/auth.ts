@@ -81,7 +81,7 @@ router.delete('/admin/users/:userId', authenticateToken, isAdmin, async (req: Re
       return res.status(400).json({ message: 'Self-deletion is blocked. You cannot delete your own admin account.' });
     }
 
-    await authService.deleteUser(targetUserId);
+    await authService.deleteUser(targetUserId, currentUserId);
     res.json({ success: true, message: 'User account and all associated records deleted successfully.' });
   } catch (error) {
     next(error);

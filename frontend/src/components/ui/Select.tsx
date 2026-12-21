@@ -33,18 +33,19 @@ const Select: React.FC<SelectProps> = ({
   return (
     <div className={`space-y-1.5 ${containerClassName}`}>
       {label && (
-        <label htmlFor={selectId} className="text-[12px] uppercase font-black tracking-wider text-slate-400">
+        <label htmlFor={selectId} className="text-[12px] uppercase font-black tracking-wider text-nx-text-muted">
           {label}
         </label>
       )}
       <select
         id={selectId}
+        aria-label={label ? undefined : ((props['aria-label'] as string) || 'Select option')}
         aria-invalid={error ? true : undefined}
         aria-describedby={errorId}
         className={`
-          w-full bg-slate-950 border border-slate-800 rounded-xl
-          text-white focus:outline-none focus:border-cyan-500 transition-colors
-          ${error ? 'border-red-500/50 focus:border-red-500' : ''}
+          w-full bg-nx-raised border border-nx-border rounded-nx-card
+          text-nx-text focus:outline-none focus:border-nx-signal transition-colors
+          ${error ? 'border-nx-danger focus:border-nx-danger' : ''}
           ${className}
         `}
         {...props}
@@ -52,7 +53,7 @@ const Select: React.FC<SelectProps> = ({
         {children}
       </select>
       {error && (
-        <p id={errorId} role="alert" className="text-red-400 text-[12px] font-semibold pl-1 uppercase tracking-tight">
+        <p id={errorId} role="alert" className="text-nx-danger text-[12px] font-semibold pl-1 uppercase tracking-tight">
           ⚠ {error}
         </p>
       )}

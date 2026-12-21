@@ -1,8 +1,7 @@
 import React from 'react';
-import { Hourglass, ArrowRight } from 'lucide-react';
+import { Hourglass, ArrowRight, CheckCircle2 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import Card from '../atoms/Card';
-import Badge from '../atoms/Badge';
 import CourseBanner from './CourseBanner';
 import CourseShareButton from './CourseShareButton';
 
@@ -44,13 +43,18 @@ interface CourseCardProps {
   onAction?: (id: string) => void;
 }
 
+/**
+ * CourseCard — P6-006 fCC-style redesign.
+ * Catalog variant: flat navy surface, 1px border, clear hierarchy (category →
+ * title → description → meta → gold CTA), learning-free messaging, no price.
+ * Dashboard variant: progress-focused card for the learner's active courses.
+ */
 const CourseCard: React.FC<CourseCardProps> = ({
   id,
   title,
   desc,
   icon: Icon,
   color = 'from-blue-500 to-blue-700',
-  barColor = 'bg-blue-500',
   progress = 0,
   weekCompleted = 0,
   totalWeeks,
@@ -62,7 +66,6 @@ const CourseCard: React.FC<CourseCardProps> = ({
   moduleCount,
   certificateAvailable,
   featured = false,
-  price,
   thumbnail,
   banner,
   comingSoon = false,
@@ -72,24 +75,29 @@ const CourseCard: React.FC<CourseCardProps> = ({
 }) => {
   if (type === 'catalog') {
     return (
-      <Card className="h-full relative overflow-hidden border-slate-850 hover:border-slate-700/80 hover:-translate-y-1 hover:shadow-xl transition-all duration-300" variant="glass">
+      <Card className="h-full relative overflow-hidden border-nx-border hover:border-nx-primary/70 transition-colors duration-200" variant="default">
         {/* COURSE BANNER — course-specific visual from the API (lazy, graceful
             fallback to a category visual on missing/broken image) */}
-        <div className="relative shrink-0">
+        <div className="relative shrink-0 border-b border-nx-border">
           <CourseBanner
             banner={banner || thumbnail || null}
             alt={`${title} course banner`}
             fallbackColor={color}
             fallbackIcon={Icon}
+            aspectClass="aspect-[16/7]"
           />
           {/* Featured / Coming Soon badges (never color-only) */}
           {(featured || comingSoon) && (
             <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
-              {featured && <Badge variant="accent">Featured</Badge>}
+              {featured && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-nx-control bg-nx-bg/90 border border-nx-primary/60 text-nx-primary text-[12px] font-semibold tracking-wide">
+                  Featured
+                </span>
+              )}
               {comingSoon && (
-                <Badge variant="warning" icon={<Hourglass size={12} />}>
-                  Coming Soon
-                </Badge>
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-nx-control bg-nx-bg/90 border border-nx-border-strong text-nx-text text-[12px] font-semibold tracking-wide">
+                  <Hourglass size={12} aria-hidden="true" /> Coming Soon
+                </span>
               )}
             </div>
           )}
@@ -97,47 +105,53 @@ const CourseCard: React.FC<CourseCardProps> = ({
 
         <div className="p-5 flex-1 flex flex-col space-y-3 min-w-0">
           <div className="flex items-center justify-between gap-2">
-            {categoryName && (
-              <span className="text-[12px] font-bold text-slate-450 bg-slate-900/50 px-2 py-0.5 rounded border border-slate-850/60 uppercase truncate">
+            {categoryName ? (
+              <span className="text-[12px] font-semibold text-nx-signal truncate">
                 {categoryName}
               </span>
+            ) : (
+              <span />
             )}
-            <span className="text-[12px] font-bold text-slate-500 uppercase tracking-wide shrink-0">
+            <span className="text-[12px] font-medium text-nx-text-subtle shrink-0">
               {difficulty || 'All Levels'}
             </span>
           </div>
 
           <div className="space-y-1.5 min-w-0">
-            <h3 className="text-lg font-black text-white tracking-tight leading-snug">{title}</h3>
-            <p className="text-slate-400 text-xs leading-relaxed line-clamp-2">{desc}</p>
+            <h3 className="text-lg font-bold text-nx-text leading-snug">{title}</h3>
+            <p className="text-nx-text-muted text-sm leading-relaxed line-clamp-2">{desc}</p>
           </div>
 
           {(duration || moduleCount !== undefined || certificateAvailable || tags.length > 0) && (
             <div className="flex flex-wrap gap-1.5">
               {duration && (
-                <span className="text-[12px] font-bold text-slate-450 bg-slate-900/50 px-2 py-0.5 rounded border border-slate-850/60 uppercase">⏱ {duration}</span>
+                <span className="text-[12px] font-medium text-nx-text-muted bg-nx-raised px-2 py-0.5 rounded border border-nx-border">
+                  ⏱ {duration}
+                </span>
               )}
               {moduleCount !== undefined && (
-                <span className="text-[12px] font-bold text-slate-450 bg-slate-900/50 px-2 py-0.5 rounded border border-slate-850/60 uppercase">{moduleCount} Modules</span>
+                <span className="text-[12px] font-medium text-nx-text-muted bg-nx-raised px-2 py-0.5 rounded border border-nx-border">
+                  {moduleCount} Modules
+                </span>
               )}
               {certificateAvailable && (
-                <span className="text-[12px] font-bold text-emerald-400/90 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20 uppercase">Certificate</span>
+                <span className="text-[12px] font-semibold text-nx-success bg-nx-success/10 px-2 py-0.5 rounded border border-nx-success/30">
+                  Certificate
+                </span>
               )}
               {tags.map((tag) => (
-                <span key={tag} className="text-[12px] font-bold text-slate-450 bg-slate-900/50 px-2 py-0.5 rounded border border-slate-850/60 uppercase">
+                <span key={tag} className="text-[12px] font-medium text-nx-text-muted bg-nx-raised px-2 py-0.5 rounded border border-nx-border">
                   {tag}
                 </span>
               ))}
             </div>
           )}
 
-          {/* Price · Share · View Course */}
-          <div className="pt-4 mt-auto border-t border-slate-850/60 flex items-center justify-between gap-3">
-            {price !== undefined && price !== null ? (
-              <span className="text-base font-black font-mono text-amber-400">₹{price}</span>
-            ) : (
-              <span className="text-xs font-black uppercase tracking-wider text-slate-500">Free</span>
-            )}
+          {/* Free · Share · Start Course */}
+          <div className="pt-4 mt-auto border-t border-nx-border flex items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-nx-success">
+              <CheckCircle2 size={13} aria-hidden="true" /> Free to learn
+            </span>
 
             <div className="flex items-center gap-2">
               <CourseShareButton
@@ -152,16 +166,17 @@ const CourseCard: React.FC<CourseCardProps> = ({
                   disabled
                   aria-disabled="true"
                   title="This course is coming soon"
-                  className="inline-flex items-center gap-1.5 text-[12px] font-black uppercase tracking-wider px-3.5 py-2.5 rounded-lg border border-slate-800 bg-slate-900/50 text-slate-500 cursor-not-allowed"
+                  className="inline-flex items-center gap-1.5 text-[12px] font-semibold px-3.5 py-2.5 rounded-nx-control border border-nx-border bg-nx-raised text-nx-text-subtle cursor-not-allowed"
                 >
                   <Hourglass size={12} /> Coming Soon
                 </button>
               ) : (
                 <button
+                  type="button"
                   onClick={() => onAction?.(slug || id)}
-                  className="text-xs font-extrabold uppercase text-amber-450 hover:text-amber-300 transition-colors flex items-center gap-1 min-h-[36px] px-2 rounded-lg hover:bg-amber-500/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/50"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-nx-control bg-nx-accent text-nx-on-accent hover:bg-nx-accent-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nx-focus/60"
                 >
-                  View Course <ArrowRight size={12} />
+                  View Course <ArrowRight size={13} aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -171,63 +186,63 @@ const CourseCard: React.FC<CourseCardProps> = ({
     );
   }
 
-  // Dashboard version
+  // Dashboard version — flat fCC-style progress card (no gradient banner).
   return (
     <Card
-      onClick={() => onAction?.(id)}
+      onClick={() => onAction?.(slug || id)}
       hoverable
-      className="group"
+      className="group h-full border-nx-border hover:border-nx-accent/60"
     >
-      {/* Top Half: Gradient Header Block */}
-      <div className={`h-32 bg-gradient-to-br ${color} flex items-center justify-center relative`}>
-        {Icon && <Icon size={48} className="text-white drop-shadow-md" />}
-
-        {/* Dynamic Status Badge overlay */}
-        <div className="absolute top-3 right-3">
-          {completed ? (
-            <Badge variant="success">Completed</Badge>
-          ) : progress > 0 ? (
-            <Badge variant="primary">
-              {totalWeeks ? `Week ${weekCompleted}/${totalWeeks}` : `Week ${weekCompleted}`}
-            </Badge>
-          ) : (
-            <Badge variant="neutral">Not Started</Badge>
-          )}
+      <div className="p-5 flex-1 flex flex-col gap-4">
+        <div className="flex items-start justify-between gap-3">
+          <span className="inline-flex items-center justify-center w-10 h-10 rounded-nx-control bg-nx-raised border border-nx-border text-nx-primary shrink-0">
+            {Icon && <Icon size={20} aria-hidden="true" />}
+          </span>
+          <span
+            className={`text-[12px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${
+              completed
+                ? 'bg-nx-success/10 border-nx-success/30 text-nx-success'
+                : progress > 0
+                  ? 'bg-nx-accent/10 border-nx-accent/40 text-nx-primary'
+                  : 'bg-nx-raised border-nx-border text-nx-text-subtle'
+            }`}
+          >
+            {completed
+              ? 'Completed'
+              : progress > 0
+                ? (totalWeeks ? `Week ${weekCompleted}/${totalWeeks}` : `${progress}%`)
+                : 'Not started'}
+          </span>
         </div>
-      </div>
 
-      {/* Bottom Half: Detailed Course Content */}
-      <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-        <div className="space-y-2">
-          <h3 className="text-lg font-bold group-hover:text-blue-400 transition tracking-tight text-white">
+        <div className="min-w-0">
+          <h3 className="text-base font-bold text-nx-text leading-snug group-hover:text-nx-primary transition-colors">
             {title}
           </h3>
-          <p className="text-slate-400 text-xs leading-relaxed line-clamp-2">
+          <p className="text-nx-text-muted text-sm leading-relaxed line-clamp-2 mt-1.5">
             {desc}
           </p>
         </div>
 
-        {/* Course Progress Section */}
-        <div className="space-y-2 pt-2 border-t border-slate-700/60">
-          <div className="flex justify-between items-center text-[12px] font-bold uppercase text-slate-400">
-            <span>Progress</span>
-            <span className="text-slate-200">{progress}%</span>
+        <div className="mt-auto space-y-2 pt-3 border-t border-nx-border">
+          <div className="flex justify-between items-center text-[12px]">
+            <span className="text-nx-text-subtle">Progress</span>
+            <span className="font-semibold text-nx-text">{progress}%</span>
           </div>
-          <div className="w-full h-1.5 bg-slate-950 rounded-full overflow-hidden">
+          <div className="w-full h-1.5 bg-nx-raised rounded-full overflow-hidden">
             <div
-              className={`h-full rounded-full ${barColor} transition-all duration-700`}
+              className={`h-full rounded-full transition-all duration-500 ${completed ? 'bg-nx-success' : 'bg-nx-accent'}`}
               style={{ width: `${progress}%` }}
             ></div>
           </div>
-        </div>
-
-        {/* Navigation Callout */}
-        <div className={`flex items-center font-bold text-xs pt-1 group-hover:translate-x-1 transition-transform ${completed ? 'text-emerald-400' : 'text-blue-400'}`}>
-          {completed ? 'View Certificate' : progress > 0 ? 'Resume Training' : 'Start Training'} →
+          <span className={`inline-flex items-center gap-1 text-xs font-semibold ${completed ? 'text-nx-success' : 'text-nx-primary'}`}>
+            {completed ? 'Review course' : progress > 0 ? 'Continue course' : 'Start course'} →
+          </span>
         </div>
       </div>
     </Card>
   );
+
 };
 
 export default CourseCard;

@@ -40,45 +40,48 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       size="sm"
       busy={busy}
       zIndex={60}
-      className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-2xl"
+      className="bg-nx-surface border-nx-border rounded-nx-dialog"
     >
-      <div className="flex items-start justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
+      <div className="flex items-start justify-between px-5 py-4 border-b border-nx-border">
         <div className="flex items-center gap-2.5">
-          <span className={`p-1.5 rounded-lg ${danger ? 'bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400' : 'bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400'}`}>
-            <AlertTriangle size={16} />
+          <span className={`p-1.5 rounded-nx-control ${danger ? 'bg-nx-danger/10 text-nx-danger' : 'bg-nx-warning/10 text-nx-warning'}`}>
+            <AlertTriangle size={16} aria-hidden="true" />
           </span>
-          <h3 className="text-sm font-black text-slate-900 dark:text-white">{title}</h3>
+          <h3 className="text-sm font-extrabold text-nx-text">{title}</h3>
         </div>
         <button
+          type="button"
           onClick={onCancel}
           disabled={busy}
-          className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
+          className="p-1 rounded-nx-control text-nx-text-subtle hover:text-nx-text hover:bg-nx-raised transition-colors disabled:opacity-50"
           aria-label="Close dialog"
         >
-          <X size={16} />
+          <X size={16} aria-hidden="true" />
         </button>
       </div>
 
       <div className="px-5 py-4">
-        <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">{message}</p>
+        <p className="text-sm text-nx-text-muted leading-relaxed">{message}</p>
       </div>
 
-      <div className="px-5 py-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2.5">
+      <div className="px-5 py-4 border-t border-nx-border flex justify-end gap-2.5">
         <button
+          type="button"
           onClick={onCancel}
           disabled={busy}
           data-dialog-autofocus
-          className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-black uppercase tracking-widest transition-colors disabled:opacity-50"
+          className="px-4 py-2 rounded-nx-control border border-nx-border-strong text-nx-text hover:bg-nx-raised text-xs font-bold transition-colors disabled:opacity-50"
         >
           {cancelLabel}
         </button>
         <button
+          type="button"
           onClick={onConfirm}
           disabled={busy}
-          className={`px-4 py-2 rounded-xl text-white text-xs font-black uppercase tracking-widest transition-all disabled:opacity-50 ${
+          className={`px-4 py-2 rounded-nx-control text-xs font-bold transition-colors disabled:opacity-50 ${
             danger
-              ? 'bg-red-600 hover:bg-red-500 shadow-lg shadow-red-600/20'
-              : 'bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-600/20'
+              ? 'bg-nx-danger text-nx-on-danger hover:brightness-110'
+              : 'bg-nx-success text-nx-on-success hover:brightness-110'
           }`}
         >
           {confirmLabel}

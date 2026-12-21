@@ -30,39 +30,40 @@ const Input: React.FC<InputProps> = ({
   return (
     <div className={`space-y-1.5 ${containerClassName}`}>
       {label && (
-        <label htmlFor={inputId} className="text-xs font-bold text-slate-400 uppercase tracking-wider pl-1">
+        <label htmlFor={inputId} className="text-[12px] font-bold text-nx-text-muted uppercase tracking-wider pl-1">
           {label}
         </label>
       )}
       <div className="relative group">
         {displayIcon && (
-          <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-450 group-focus-within:text-blue-500 transition-colors">
+          <div className="absolute left-3 top-1/2 -translate-y-1/2 text-nx-text-subtle group-focus-within:text-nx-signal transition-colors">
             {displayIcon}
           </div>
         )}
         <input
           id={inputId}
+          aria-label={label ? undefined : ((props['aria-label'] as string) || (props.placeholder as string) || 'Input field')}
           aria-invalid={error ? true : undefined}
           aria-describedby={errorId}
           className={`
-            w-full bg-slate-800/80 rounded-xl border border-slate-700/60 text-white placeholder-slate-450
-            focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500
-            transition-all text-sm py-2.5
+            w-full bg-nx-raised rounded-nx-card border border-nx-border text-nx-text placeholder:text-nx-text-subtle
+            focus:outline-none focus:border-nx-signal focus:ring-1 focus:ring-nx-signal
+            transition-colors text-sm py-2.5
             ${displayIcon ? 'pl-10' : 'pl-4'}
             ${rightIcon ? 'pr-10' : 'pr-4'}
-            ${error ? 'border-red-500/50 focus:border-red-500 focus:ring-red-500' : ''}
+            ${error ? 'border-nx-danger focus:border-nx-danger focus:ring-nx-danger' : ''}
             ${className}
           `}
           {...props}
         />
         {rightIcon && (
-          <div className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-450">
+          <div className="absolute right-3 top-1/2 -translate-y-1/2 text-nx-text-subtle">
             {rightIcon}
           </div>
         )}
       </div>
       {error && (
-        <p id={errorId} role="alert" className="text-red-400 text-[12px] font-semibold pl-1 uppercase tracking-tight">
+        <p id={errorId} role="alert" className="text-nx-danger text-[12px] font-semibold pl-1 uppercase tracking-tight">
           ⚠ {error}
         </p>
       )}

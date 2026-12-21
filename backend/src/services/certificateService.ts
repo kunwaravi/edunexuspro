@@ -1,6 +1,10 @@
 import prisma from '../lib/prisma';
 import crypto from 'crypto';
 import { AppError } from '../middleware/errorHandler';
+import { getCertificateEligibility } from './eligibilityService';
+import { CERTIFICATE_PAYMENT_PURPOSE } from '../lib/certificatePaymentRules';
+import { certificateReadinessError } from '../lib/internshipRules';
+import { notify } from './notificationService';
 
 export class CertificateService {
   /**
@@ -45,6 +49,67 @@ export class CertificateService {
     }
   }
 
+  private static async getCourseDisplayName(courseId: string, version: string = 'v1') {
+    if (version === 'v2') {
+      const course = await prisma.course.findUnique({
+        where: { id: courseId },
+        select: { title: true, certificateTitle: true },
+      });
+      if (course?.certificateTitle) return course.certificateTitle;
+      if (course?.title) return course.title;
+    }
+    return this.getDisplayCourseName(courseId);
+  }
+
+  /**
+   * P5-002: idempotent v2 issuance after a CERTIFICATE payment is VERIFIED.
+   * Returns the existing training record if one already exists for user+course.
+   */
+  static async issueForVerifiedPayment(paymentId: string, client: any = prisma) {
+    const payment = await client.payment.findUnique({ where: { id: paymentId } });
+    if (!payment) throw new AppError('Payment not found.', 404);
+    if (payment.purpose !== CERTIFICATE_PAYMENT_PURPOSE || payment.status !== 'VERIFIED') {
+      throw new AppError('Certificate can be issued only after a verified certificate payment.', 409);
+    }
+
+    const eligibility = await getCertificateEligibility(payment.userId, payment.courseId, client);
+    if (!eligibility.eligible) {
+      throw new AppError(`Certificate eligibility not met: ${eligibility.missing.join(' ')}`, 409);
+    }
+
+    const existing = await client.certificateRecord.findFirst({
+      where: { userId: payment.userId, courseId: payment.courseId, certificateType: 'TRAINING' },
+    });
+    if (existing) return existing;
+
+    const credentialId = this.generateCredentialId(payment.courseId);
+    const now = new Date();
+    const record = await client.certificateRecord.create({
+      data: {
+        userId: payment.userId,
+        courseId: payment.courseId,
+        certificateType: 'TRAINING',
+        verificationCode: credentialId,
+        verificationStatus: 'VERIFIED',
+        verifiedAt: now,
+        issuedAt: now,
+        version: 'v2',
+      },
+    });
+
+    notify({
+      userId: payment.userId,
+      type: 'CERTIFICATE_ISSUED',
+      title: 'Certificate issued',
+      message: `Your certificate for ${payment.courseId} has been issued. Credential ID: ${credentialId}`,
+      link: `/certificate?courseId=${encodeURIComponent(payment.courseId)}`,
+      dedupeKey: `certificate_issued:${record.id}`,
+      sendEmail: true,
+    });
+
+    return record;
+  }
+
   private static calculateGrade(results: any[], courseId: string) {
     const coursePassingResults = results.filter(r => r.courseId === courseId && r.passed);
     const highestWeekScores: Record<number, number> = {};
@@ -87,19 +152,24 @@ export class CertificateService {
     const progress = user.progresses.find(p => p.courseId === courseId);
 
     if (!isAdmin) {
-      const totalModules = await prisma.module.count({
-        where: { courseId }
-      });
-      const requiredWeeks = totalModules > 0 ? totalModules : 20;
-
-      if (!progress || (progress.weekCompleted < requiredWeeks && !progress.completed)) {
-        throw new AppError(`Training track '${courseId}' not completed yet. Complete all ${requiredWeeks} chapters to unlock.`, 403);
+      // P2-008: eligibility is learning + quizzes + final exam only (no payment
+      // input). Throws 403 with concrete missing requirements.
+      const eligibility = await getCertificateEligibility(userId, courseId);
+      if (!eligibility.eligible) {
+        throw new AppError(
+          `Certificate eligibility requirements not met for '${courseId}': ${eligibility.missing.join(' ')}`,
+          403
+        );
       }
 
+      // Legacy payment gate retained temporarily until the certificate-only
+      // payment flow (Phase 5 / P5-001) replaces it. Eligibility itself never
+      // depends on payment.
       const successPayment = await prisma.payment.findFirst({
         where: {
           userId,
           courseId,
+          purpose: CERTIFICATE_PAYMENT_PURPOSE,
           status: 'VERIFIED'
         }
       });
@@ -112,7 +182,6 @@ export class CertificateService {
     }
 
     const grade = this.calculateGrade(user.results, courseId);
-    const displayCourseName = this.getDisplayCourseName(courseId);
 
     // Persist the credential so verification is a record lookup, not ID parsing.
     // Reuses an existing record for this user+course so a re-generated
@@ -120,17 +189,40 @@ export class CertificateService {
     let credentialId = this.generateCredentialId(courseId);
     let verificationStatus = 'PENDING';
     let verifiedAt: Date | null = null;
+    let issuedAt: Date | null = null;
+    let version = 'v1';
     const existingRecord = await prisma.certificateRecord.findFirst({
-      where: { userId: user.id, courseId }
+      where: { userId: user.id, courseId, certificateType: 'TRAINING' }
     });
     if (existingRecord) {
       credentialId = existingRecord.verificationCode;
       verificationStatus = existingRecord.verificationStatus;
       verifiedAt = existingRecord.verifiedAt;
+      issuedAt = existingRecord.issuedAt;
+      version = existingRecord.version || 'v1';
+    } else if (!isAdmin) {
+      // P5-002: verified certificate payment => issue a v2 credential immediately
+      // (admin payment verification is the approval step).
+      const now = new Date();
+      credentialId = this.generateCredentialId(courseId);
+      verificationStatus = 'VERIFIED';
+      verifiedAt = now;
+      issuedAt = now;
+      version = 'v2';
+      await prisma.certificateRecord.create({
+        data: {
+          userId: user.id,
+          courseId,
+          certificateType: 'TRAINING',
+          verificationCode: credentialId,
+          verificationStatus,
+          verifiedAt,
+          issuedAt,
+          version,
+        }
+      });
     } else {
-      // Issue #101: a newly issued credential starts PENDING — the admin must
-      // verify it from the Certificate Access Console before its QR scan
-      // reports "Verified".
+      // Admin preview bypass without a payment: legacy PENDING behavior.
       await prisma.certificateRecord.create({
         data: {
           userId: user.id,
@@ -140,6 +232,8 @@ export class CertificateService {
         }
       });
     }
+
+    const displayCourseName = await this.getCourseDisplayName(courseId, version);
 
     const startDateObj = user.certificateStartDate ? new Date(user.certificateStartDate) : new Date(user.createdAt);
     const endDateObj = user.certificateEndDate
@@ -169,8 +263,11 @@ export class CertificateService {
       courseName: displayCourseName,
       grade: grade,
       credentialId,
+      verificationCode: credentialId,
       verificationStatus,
       verifiedAt,
+      issuedAt,
+      version,
       completionDate,
       startDate,
       endDate,
@@ -216,6 +313,9 @@ export class CertificateService {
     if (record.certificateType === 'INTERNSHIP') {
       return this.verifyInternshipCredential(record);
     }
+    if (record.version === 'v2') {
+      return this.verifyV2Credential(record);
+    }
     if (record.verificationStatus !== 'VERIFIED') {
       // NOTE: do NOT add fields here — TRAINING responses stay byte-for-byte
       // identical (global constraint). Internship is distinguished by the
@@ -231,6 +331,48 @@ export class CertificateService {
     }
 
     return this.verifyUserAndCourse(record.userId, record.courseId, true, false);
+  }
+
+  /**
+   * P5-002: public verification for v2 credentials exposes only the minimal
+   * fields needed to confirm the credential (no fatherName/college/branch/grade).
+   */
+  private static async verifyV2Credential(record: any) {
+    const courseName = await this.getCourseDisplayName(record.courseId, 'v2');
+    if (record.verificationStatus !== 'VERIFIED') {
+      return {
+        verified: false,
+        auditStatus: 'PENDING / AWAITING ADMIN VERIFICATION',
+        certificateType: 'TRAINING',
+        credentialId: record.verificationCode,
+        courseId: record.courseId,
+        courseName,
+        accreditationRegistry: 'EduNexus Pro Credential Registry',
+        message: 'This credential has been issued but is awaiting official verification.',
+      };
+    }
+    const user = await prisma.user.findUnique({
+      where: { id: record.userId },
+      select: { name: true },
+    });
+    if (!user) throw new AppError('No registered candidate matches this credential.', 404);
+    const issued = record.issuedAt || record.verifiedAt || record.createdAt;
+    const issuedDate = new Date(issued).toLocaleDateString('en-US', {
+      year: 'numeric', month: 'long', day: 'numeric',
+    });
+    return {
+      verified: true,
+      auditStatus: 'ACTIVE / VERIFIED',
+      certificateType: 'TRAINING',
+      credentialId: record.verificationCode,
+      candidateName: user.name,
+      courseId: record.courseId,
+      courseName,
+      issuedAt: issuedDate,
+      completionDate: issuedDate,
+      accreditationRegistry: 'EduNexus Pro Credential Registry',
+      compliance: 'Verified by EduNexus Pro against certificate payment and assessment records',
+    };
   }
 
   private static async verifyInternshipCredential(record: any) {
@@ -259,6 +401,8 @@ export class CertificateService {
       auditStatus: 'ACTIVE / VERIFIED',
       certificateType: 'INTERNSHIP',
       credentialTitle: 'Internship Completion Certificate',
+      credentialId: record.verificationCode,
+      issuedAt: fmt(record.issuedAt || record.verifiedAt || record.createdAt),
       candidateName: internship.user.name,
       programTitle: internship.programTitle,
       domain: internship.domain,
@@ -444,8 +588,9 @@ export class CertificateService {
       include: { user: true, certificate: true },
     });
     if (!internship) throw new AppError('Internship record not found.', 404);
-    if (internship.status !== 'COMPLETED' || !internship.certificateEligible) {
-      throw new AppError('Certificate can be issued only after the internship is COMPLETED and marked eligible.', 409);
+    const readinessError = certificateReadinessError(internship);
+    if (readinessError) {
+      throw new AppError(readinessError, 409);
     }
 
     let record = internship.certificate;
@@ -460,6 +605,17 @@ export class CertificateService {
           verificationCode: credentialId,
           verificationStatus: 'PENDING',
         },
+      });
+      // P5-005: tell the student their credential exists (in-app + fail-safe
+      // email); dedupeKey makes re-issuing idempotent.
+      notify({
+        userId: internship.userId,
+        type: 'CERTIFICATE_ISSUED',
+        title: 'Internship certificate issued',
+        message: `Your internship certificate for ${internship.programTitle} has been issued. Credential ID: ${record.verificationCode}. It is awaiting admin verification.`,
+        link: `/internship-certificate?internshipId=${encodeURIComponent(internship.id)}`,
+        dedupeKey: `internship_certificate_issued:${record.id}`,
+        sendEmail: true,
       });
     }
 

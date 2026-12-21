@@ -7,9 +7,12 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:design": "node scripts/check-design-system.mjs",
+    "check:perf": "node scripts/check-performance-budget.mjs"
   },
   "dependencies": {
+    "@monaco-editor/react": "^4.7.0",
     "@tailwindcss/postcss": "4.3.0",
     "@tailwindcss/typography": "^0.5.19",
     "@types/canvas-confetti": "1.9.0",

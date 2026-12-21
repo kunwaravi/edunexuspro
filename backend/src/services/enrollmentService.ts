@@ -65,8 +65,9 @@ export const assertEnrolled = async (user: { id: number; role?: string }, course
  * payment. Idempotent (unique [userId, courseId]). ONLY called on the VERIFIED
  * transition — PENDING/INITIATED/FAILED never trigger it.
  */
-export const syncEnrollmentFromVerifiedPayment = async (userId: number, courseId: string) => {
-  return prisma.enrollment.upsert({
+export const syncEnrollmentFromVerifiedPayment = async (userId: number, courseId: string, tx?: any) => {
+  const db = tx || prisma;
+  return db.enrollment.upsert({
     where: { userId_courseId: { userId, courseId } },
     update: { status: ENROLLMENT_STATUS.ACTIVE, source: 'PAYMENT' },
     create: { userId, courseId, status: ENROLLMENT_STATUS.ACTIVE, source: 'PAYMENT' },

@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { AppError } from './errorHandler';
-import { APPLICATION_STATUSES } from '../services/internshipService';
+import { APPLICATION_STATUSES, INTERNSHIP_STATUSES } from '../services/internshipService';
 
 export const validate = (schema: z.ZodTypeAny) => {
   return async (req: Request, res: Response, next: NextFunction) => {
@@ -69,6 +69,8 @@ export const contactMessageSchema = z.object({
     email: z.string().email().max(200),
     subject: z.string().max(200).optional(),
     message: z.string().min(1).max(5000),
+    // Honeypot: real users never fill this hidden field (spam protection).
+    website: z.string().max(200).optional(),
   }),
 });
 
@@ -119,6 +121,7 @@ export const createQuestionSchema = z.object({
     text: z.string(),
     options: z.array(z.string()),
     correctAnswer: z.string(),
+    explanation: z.string().optional().nullable(),
   }),
 });
 
@@ -203,5 +206,87 @@ export const internshipStatusSchema = z.object({
 export const internshipRespondSchema = z.object({
   body: z.object({
     adminResponse: z.string().trim().min(1, 'A response message is required').max(5000),
+  }),
+});
+
+// --- Internship programs + records (P5-005) ---------------------------------
+
+export const internshipProgramCreateSchema = z.object({
+  body: z.object({
+    slug: z.string().trim().max(100).optional().nullable(),
+    title: z.string().trim().min(3, 'Title must be at least 3 characters').max(150),
+    description: z.string().trim().min(20, 'Description must be at least 20 characters').max(5000),
+    categorySlug: z.string().trim().max(80).optional().nullable(),
+    duration: z.string().trim().min(2, 'Duration is required').max(50),
+    mode: z.string().trim().min(2, 'Mode is required').max(20),
+    isOpen: z.boolean().optional(),
+  }),
+});
+
+export const internshipProgramUpdateSchema = z.object({
+  body: z.object({
+    slug: z.string().trim().max(100).optional(),
+    title: z.string().trim().min(3).max(150).optional(),
+    description: z.string().trim().min(20).max(5000).optional(),
+    categorySlug: z.string().trim().max(80).optional().nullable(),
+    duration: z.string().trim().min(2).max(50).optional(),
+    mode: z.string().trim().min(2).max(20).optional(),
+    isOpen: z.boolean().optional(),
+  }),
+});
+
+const optionalPositiveUserId = z.preprocess((v) => {
+  if (v === null || v === undefined || v === '') return undefined;
+  if (typeof v === 'string') return Number(v);
+  return v;
+}, z.number().int().positive('userId must be a positive integer').optional());
+
+const optionalEmail = z.preprocess((v) => {
+  if (v === null || v === undefined || v === '') return undefined;
+  return typeof v === 'string' ? v.trim() : v;
+}, z.string().email('A valid email address is required').optional());
+
+const blankableDate = z
+  .string()
+  .trim()
+  .refine((v) => v === '' || !Number.isNaN(Date.parse(v)), { message: 'Invalid date' })
+  .optional()
+  .nullable();
+
+const optionalRecordText = (max: number) => z.string().trim().max(max).optional().nullable();
+
+const internshipRecordFields = {
+  programTitle: z.string().trim().min(2, 'Program title is required').max(200),
+  domain: z.string().trim().min(2, 'Domain is required').max(100),
+  role: z.string().trim().min(2, 'Role is required').max(100),
+  startDate: blankableDate,
+  endDate: blankableDate,
+  duration: optionalRecordText(60),
+  institution: optionalRecordText(200),
+  branch: optionalRecordText(120),
+  session: optionalRecordText(60),
+  mentorName: optionalRecordText(120),
+  projectTitle: optionalRecordText(200),
+  performanceGrade: optionalRecordText(40),
+  completionNotes: optionalRecordText(3000),
+  remarks: optionalRecordText(2000),
+  status: z.enum(INTERNSHIP_STATUSES).optional(),
+  certificateEligible: z.boolean().optional(),
+};
+
+export const internshipRecordCreateSchema = z.object({
+  body: z.object({
+    userId: optionalPositiveUserId,
+    email: optionalEmail,
+    ...internshipRecordFields,
+  }),
+});
+
+export const internshipRecordUpdateSchema = z.object({
+  body: z.object({
+    ...Object.fromEntries(
+      Object.entries(internshipRecordFields).map(([k, s]) => [k, (s as z.ZodTypeAny).optional()])
+    ),
+    confirm: z.boolean().optional(),
   }),
 });

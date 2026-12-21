@@ -32,12 +32,12 @@ interface AdminPendingActionsProps {
  */
 const AdminPendingActions: React.FC<AdminPendingActionsProps> = ({ items, onSelect }) => (
   <section
-    className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40 p-4 space-y-3"
+    className="rounded-2xl border border-nx-border bg-nx-surface/40 p-4 space-y-3"
     aria-label="Pending admin actions"
   >
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <h2 className="text-sm font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">Pending Actions</h2>
-      <p className="text-[12px] text-slate-500 dark:text-slate-400">
+      <h2 className="text-sm font-extrabold tracking-wider text-nx-text">Pending Actions</h2>
+      <p className="text-[12px] text-nx-text-muted">
         Counted live from the data this dashboard loads. “—” means the count has not arrived yet or its source failed — never a stand-in for zero.
       </p>
     </div>
@@ -54,30 +54,30 @@ const AdminPendingActions: React.FC<AdminPendingActionsProps> = ({ items, onSele
             className={`text-left rounded-xl border p-3 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/60 ${
               hasWork
                 ? 'border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/5 hover:border-amber-400 dark:hover:border-amber-500/50'
-                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/40 hover:border-slate-300 dark:hover:border-slate-700'
+                : 'border-nx-border bg-white dark:bg-nx-raised hover:border-slate-300 dark:hover:border-nx-border-strong'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[12px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <span className="text-[12px] font-semibold text-nx-text-muted">
                 {item.label}
               </span>
-              <ChevronRight size={14} className="shrink-0 text-slate-400 dark:text-slate-600" aria-hidden="true" />
+              <ChevronRight size={14} className="shrink-0 text-nx-text-muted dark:text-nx-text-subtle" aria-hidden="true" />
             </div>
 
             <div className="flex items-baseline gap-2 mt-1">
               {isReady ? (
-                <span className={`text-2xl font-black ${hasWork ? 'text-amber-600 dark:text-amber-400' : 'text-slate-700 dark:text-slate-300'}`}>
+                <span className={`text-2xl font-black ${hasWork ? 'text-nx-primary' : 'text-nx-text-muted'}`}>
                   {item.count}
                 </span>
               ) : (
                 <span
-                  className="text-2xl font-black text-slate-400 dark:text-slate-600"
+                  className="text-2xl font-black text-nx-text-muted dark:text-nx-text-subtle"
                   title={item.state === 'loading' ? 'Still loading' : 'Unavailable — the source fetch failed'}
                 >
                   —
                 </span>
               )}
-              {item.state === 'loading' && <span className="text-[12px] text-slate-500">loading…</span>}
+              {item.state === 'loading' && <span className="text-[12px] text-nx-text0">loading…</span>}
               {item.state === 'error' && (
                 <span className="text-[12px] font-bold text-rose-500 dark:text-rose-400 inline-flex items-center gap-1">
                   <AlertTriangle size={11} aria-hidden="true" /> unavailable
@@ -85,7 +85,7 @@ const AdminPendingActions: React.FC<AdminPendingActionsProps> = ({ items, onSele
               )}
             </div>
 
-            <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+            <p className="text-[12px] text-nx-text-muted mt-0.5 leading-snug">
               {isReady && !hasWork ? 'Nothing waiting.' : item.hint}
             </p>
           </button>

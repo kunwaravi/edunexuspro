@@ -17,22 +17,22 @@ const NotFound = () => {
       className="min-h-[70vh] flex flex-col items-center justify-center text-center py-16 px-4"
     >
       <div className="p-3 bg-indigo-50 dark:bg-blue-600/10 border border-indigo-100 dark:border-blue-500/20 rounded-2xl mb-6">
-        <img src="/logo.png" alt="Edunexus Logo" className="h-10 w-auto dark:brightness-0 dark:invert" />
+        <img src="/logo-nav.webp" alt="EduNexus logo" width={40} height={40} loading="eager" decoding="async" className="h-10 w-auto dark:brightness-0 dark:invert" />
       </div>
 
-      <p className="text-[12px] font-black uppercase tracking-[0.35em] text-indigo-600 dark:text-blue-400 mb-2">
+      <p className="text-[12px] font-semibold tracking-[0.35em] text-indigo-600 dark:text-nx-signal mb-2">
         Page not found
       </p>
 
-      <h1 className="text-6xl sm:text-7xl font-black tracking-tighter text-slate-900 dark:text-white leading-none">
+      <h1 className="text-6xl sm:text-7xl font-extrabold tracking-tighter text-nx-text leading-none">
         4<span className="text-indigo-600 dark:text-blue-500">0</span>4
       </h1>
 
       <div className="mt-6 max-w-md space-y-3">
-        <p className="text-slate-600 dark:text-slate-300 text-sm font-medium leading-relaxed">
+        <p className="text-nx-text-muted text-sm font-medium leading-relaxed">
           This chapter seems to have been encrypted and misplaced in the syllabus registry.
         </p>
-        <p className="text-slate-500 dark:text-slate-400 text-xs leading-relaxed">
+        <p className="text-nx-text-muted text-xs leading-relaxed">
           The URL you followed doesn't exist, may have moved, or your access isn't mapped yet.
         </p>
       </div>
@@ -40,7 +40,7 @@ const NotFound = () => {
       <div className="mt-8 flex flex-col sm:flex-row gap-3">
         <Link
           to={user ? '/dashboard' : '/'}
-          className="flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs uppercase tracking-widest shadow-lg shadow-indigo-600/20 transition-all hover:-translate-y-0.5"
+          className="flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-nx-accent hover:bg-nx-accent-strong text-nx-on-accent font-black text-xs uppercase tracking-widest shadow-lg shadow-indigo-600/20 transition-all hover:-translate-y-0.5"
         >
           {user ? <LayoutDashboard size={15} /> : <Home size={15} />}
           {user ? 'Return to Dashboard' : 'Back to Home'}
@@ -48,7 +48,7 @@ const NotFound = () => {
         {user && (
           <Link
             to="/practice/arena"
-            className="flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 font-black text-xs uppercase tracking-widest transition-all"
+            className="flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-nx-surface border border-nx-border text-nx-text-muted hover:bg-nx-raised font-black text-xs uppercase tracking-widest transition-all"
           >
             <Compass size={15} /> Continue Practicing
           </Link>

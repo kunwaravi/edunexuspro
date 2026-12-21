@@ -1,23 +1,78 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { authenticateToken } from '../middleware/auth';
-import { requireEnrollment } from '../services/enrollmentService';
+import { authenticateToken, isAdmin } from '../middleware/auth';
 import { rateLimiter } from '../middleware/rateLimiter';
 import { logger } from '../lib/logger';
 import {
   getCourseChallenges,
   getChallenge,
   getChallengeCounts,
-  completeChallenge
+  completeChallenge,
+  listChallengesAdmin,
+  listAdminChallengeModules,
+  createChallenge,
+  updateChallenge,
+  deleteChallenge,
 } from '../services/challengeService';
 import { runChallengeTests } from '../services/challengeRunnerService';
 
 const router = Router();
 
+// --- ADMIN challenge management (P3-003) — declared BEFORE /:id --------
+
+router.get('/admin/all', authenticateToken, isAdmin, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const courseId = typeof req.query.courseId === 'string' && req.query.courseId ? req.query.courseId : undefined;
+    const challenges = await listChallengesAdmin(courseId);
+    res.json(challenges);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/admin/modules/:courseId', authenticateToken, isAdmin, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const modules = await listAdminChallengeModules(req.params.courseId as string);
+    res.json(modules);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/admin', authenticateToken, isAdmin, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const challenge = await createChallenge(req.body || {});
+    res.status(201).json(challenge);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put('/admin/:id', authenticateToken, isAdmin, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = parseInt(req.params.id as string, 10);
+    if (!Number.isFinite(id)) return res.status(400).json({ message: 'Invalid challenge ID.' });
+    const challenge = await updateChallenge(id, req.body || {});
+    res.json(challenge);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/admin/:id', authenticateToken, isAdmin, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = parseInt(req.params.id as string, 10);
+    if (!Number.isFinite(id)) return res.status(400).json({ message: 'Invalid challenge ID.' });
+    const result = await deleteChallenge(id);
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+});
+
 // GET /api/challenges/course/:courseId - ordered challenges grouped by module, with completion flags
 // TASK 4: ACTIVE enrollment required (challenge content is course learning material).
 router.get('/course/:courseId', authenticateToken, async (req: any, res: Response, next: NextFunction) => {
   try {
-    if (!(await requireEnrollment(req, res, req.params.courseId as string))) return;
     const data = await getCourseChallenges(req.params.courseId as string, req.user.id);
     res.json(data);
   } catch (error) {
@@ -41,7 +96,6 @@ router.get('/:id', authenticateToken, async (req: Request, res: Response, next: 
   try {
     const id = parseInt(req.params.id as string, 10);
     const data = await getChallenge(id);
-    if (!(await requireEnrollment(req, res, data.courseId))) return;
     res.json(data);
   } catch (error) {
     next(error);
@@ -59,7 +113,6 @@ router.post('/:id/run-test', authenticateToken, rateLimiter(15, 60_000), async (
     }
 
     const challenge = await getChallenge(id); // excludes solutionCode
-    if (!(await requireEnrollment(req, res, challenge.courseId))) return;
     const outcome = await runChallengeTests(
       { challengeType: challenge.challengeType, seedCode: challenge.seedCode, testCode: challenge.testCode },
       code
@@ -85,7 +138,6 @@ router.post('/:id/complete', authenticateToken, async (req: any, res: Response, 
   try {
     const id = parseInt(req.params.id as string, 10);
     const challenge = await getChallenge(id);
-    if (!(await requireEnrollment(req, res, challenge.courseId))) return;
 
     // SECURITY (#100): server-graded challenges (non-empty assertion testCode)
     // must be completed through /run-test, which records ONLY when every test

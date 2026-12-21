@@ -8,7 +8,7 @@ interface SpinnerProps {
 
 const Spinner: React.FC<SpinnerProps> = ({
   size = 'md',
-  color = 'text-blue-500',
+  color = 'text-nx-primary',
   className = '',
 }) => {
   const sizes = {

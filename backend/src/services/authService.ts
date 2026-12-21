@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import prisma from '../lib/prisma';
 import { AppError } from '../middleware/errorHandler';
+import { validateAdminDeletion, validateAdminRoleChange } from '../lib/adminAccountRules';
 import { getRequiredEnv } from '../lib/env';
 
 // SECURITY (#65): fail-fast — no hardcoded fallback secret.
@@ -193,15 +194,9 @@ export const loginUser = async (credentials: any) => {
     throw new AppError('Invalid credentials', 400);
   }
 
-  // Backfill referralCode if missing
-  if (!user.referralCode) {
-    const generatedCode = generateReferralCode(user.name);
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { referralCode: generatedCode }
-    });
-    user.referralCode = generatedCode;
-  }
+  // P7-003: do NOT regenerate referralCode on login / auth refresh. Reset
+  // students intentionally have referralCode = NULL; auth reads must never
+  // mutate user rows (getReferralStats handles null safely).
 
   const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: '1d' });
   
@@ -225,15 +220,9 @@ export const getUserById = async (userId: number) => {
     throw new AppError('User not found', 404);
   }
 
-  // Backfill referralCode if missing
-  if (!user.referralCode) {
-    const generatedCode = generateReferralCode(user.name);
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { referralCode: generatedCode }
-    });
-    user.referralCode = generatedCode;
-  }
+  // P7-003: do NOT regenerate referralCode on login / auth refresh. Reset
+  // students intentionally have referralCode = NULL; auth reads must never
+  // mutate user rows (getReferralStats handles null safely).
 
   const stats = await getReferralStats(user.referralCode);
 
@@ -312,11 +301,13 @@ export const getAllUsers = async () => {
   });
 };
 
-export const deleteUser = async (userId: number) => {
+export const deleteUser = async (userId: number, actorId?: number) => {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) {
     throw new AppError('User not found', 404);
   }
+  const deletionError = validateAdminDeletion(user, actorId);
+  if (deletionError) throw new AppError(deletionError, 403);
   return await prisma.user.delete({ where: { id: userId } });
 };
 
@@ -336,6 +327,14 @@ export const updateUserByAdmin = async (userId: number, updateData: {
   const existingUser = await prisma.user.findUnique({ where: { id: userId } });
   if (!existingUser) {
     throw new AppError('User not found', 404);
+  }
+
+  // P5-004: single shared Admin account policy — no promotions/demotions.
+  if (updateData.role !== undefined) {
+    const roleError = validateAdminRoleChange(existingUser, updateData.role);
+    if (roleError) throw new AppError(roleError, 403);
+    // Normalize allowed no-op / USER assignment.
+    updateData = { ...updateData, role: String(updateData.role).trim().toUpperCase() };
   }
 
   if (updateData.email && updateData.email.trim().toLowerCase() !== existingUser.email.toLowerCase()) {

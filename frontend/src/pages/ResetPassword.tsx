@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
+import BackButton from '../components/atoms/BackButton';
 import api from '../api';
 import { useUI } from '../context/UIContext';
-import { Lock, ShieldCheck, ArrowLeft, Target, KeyRound } from 'lucide-react';
+import { Lock, ShieldCheck, Target, KeyRound } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Button from '../components/atoms/Button';
 import Input from '../components/atoms/Input';
@@ -71,19 +72,22 @@ const ResetPassword = () => {
         transition={{ duration: 0.5 }}
         className="max-w-md w-full"
       >
-        <Card className="p-8 sm:p-10 border-slate-800/50 shadow-2xl relative overflow-hidden">
+        <div className="mb-4">
+          <BackButton />
+        </div>
+        <Card className="p-8 sm:p-10 border-nx-border shadow-xl relative overflow-hidden">
           <div className="absolute top-0 right-0 p-4 opacity-5">
-            <KeyRound size={120} className="text-blue-500" />
+            <KeyRound size={120} className="text-nx-signal" />
           </div>
 
           <div className="text-center relative z-10 mb-8">
-            <div className="inline-flex items-center justify-center p-3 bg-blue-600/10 rounded-2xl mb-6 border border-blue-500/20">
-              <Lock className="text-blue-500" size={28} />
+            <div className="inline-flex items-center justify-center p-3 bg-nx-raised rounded-nx-card mb-6 border border-nx-border">
+              <Lock className="text-nx-signal" size={28} />
             </div>
-            <h2 className="text-3xl font-black tracking-tight text-white uppercase italic">
-              New <span className="text-blue-500">Password</span>
-            </h2>
-            <p className="mt-3 text-xs font-bold text-slate-500 uppercase tracking-[0.2em]">
+            <h1 className="text-3xl font-extrabold tracking-tight text-nx-text">
+              New <span className="text-nx-signal">Password</span>
+            </h1>
+            <p className="mt-3 text-xs font-bold text-nx-text0 uppercase tracking-[0.2em]">
               Establish your new secure credentials
             </p>
           </div>
@@ -96,17 +100,17 @@ const ResetPassword = () => {
                 animate={{ scale: 1, opacity: 1 }}
                 className="space-y-6 text-center py-4 relative z-10"
               >
-                <div className="w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mx-auto text-emerald-400">
-                  <ShieldCheck size={32} className="animate-pulse" />
+                <div className="w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mx-auto text-nx-success">
+                  <ShieldCheck size={32} className="" />
                 </div>
                 <div className="space-y-2">
-                  <h3 className="text-white font-bold uppercase tracking-widest text-sm">Update Complete!</h3>
-                  <p className="text-xs text-slate-450 font-bold leading-relaxed">
+                  <h3 className="text-nx-text font-bold tracking-tight text-sm">Update Complete!</h3>
+                  <p className="text-xs text-nx-text-muted leading-relaxed">
                     Your password has been securely updated in our encrypted registry.
                   </p>
                 </div>
                 <Link to="/login" className="block pt-4">
-                  <Button variant="accent" className="w-full uppercase tracking-widest text-xs font-black h-12 shadow-lg shadow-blue-600/20">
+                  <Button variant="accent" className="w-full h-12">
                     Proceed to Login
                   </Button>
                 </Link>
@@ -139,11 +143,11 @@ const ResetPassword = () => {
                 </div>
 
                 {newPassword.length > 0 && (
-                  <div className="p-5 bg-slate-950/50 border border-slate-800/50 rounded-2xl space-y-3">
-                    <p className="text-[12px] font-black uppercase text-slate-500 tracking-widest flex items-center gap-2">
-                      <Target size={12} className="text-blue-500" /> Complexity Audit
+                  <div className="p-5 bg-nx-raised border border-nx-border rounded-2xl space-y-3">
+                    <p className="text-[12px] font-semibold text-nx-text0 tracking-widest flex items-center gap-2">
+                      <Target size={12} className="text-nx-signal" /> Complexity Audit
                     </p>
-                    <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                    <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-x-3 gap-y-2">
                       {Object.entries({
                         '8+ Chars': passChecks.length,
                         'Uppercase': passChecks.upper,
@@ -152,8 +156,8 @@ const ResetPassword = () => {
                         'Symbol': passChecks.special
                       }).map(([label, met]) => (
                         <div key={label} className="flex items-center gap-2">
-                          <div className={`w-1.5 h-1.5 rounded-full transition-colors ${met ? 'bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]' : 'bg-slate-800'}`} />
-                          <span className={`text-[12px] font-bold uppercase tracking-tight ${met ? 'text-slate-300' : 'text-slate-600'}`}>{label}</span>
+                          <div className={`w-1.5 h-1.5 rounded-full transition-colors ${met ? 'bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]' : 'bg-nx-raised'}`} />
+                          <span className={`text-[12px] font-semibold tracking-tight ${met ? 'text-nx-text' : 'text-nx-text-subtle'}`}>{label}</span>
                         </div>
                       ))}
                     </div>
@@ -164,7 +168,7 @@ const ResetPassword = () => {
                   type="submit" 
                   isLoading={isLoading}
                   disabled={!token}
-                  className="w-full h-14 font-black uppercase tracking-[0.15em] text-sm shadow-lg shadow-blue-600/20"
+                  className="w-full h-14 font-semibold tracking-[0.15em] text-sm shadow-lg shadow-blue-600/20"
                   variant="accent"
                 >
                   Update My Password
@@ -173,14 +177,7 @@ const ResetPassword = () => {
             )}
           </AnimatePresence>
 
-          <div className="mt-10 pt-8 border-t border-slate-800/50 text-center relative z-10">
-            <Link
-              to="/login"
-              className="text-slate-400 hover:text-white font-black uppercase tracking-widest text-[12px] transition inline-flex items-center gap-2"
-            >
-              <ArrowLeft size={14} /> Cancel & Return
-            </Link>
-          </div>
+
         </Card>
       </motion.div>
     </div>

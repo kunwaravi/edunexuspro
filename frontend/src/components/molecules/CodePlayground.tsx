@@ -1,23 +1,17 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Play, RotateCcw, Terminal, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../../api';
+import CodeEditor from './CodeEditor';
+import { toSandboxLanguage } from '../../lib/editorLanguage';
+import { useCodeDraft } from '../../hooks/useCodeDraft';
+import { draftKey, hashDraftSeed } from '../../lib/codeDraft';
 
 interface CodePlaygroundProps {
   initialCode: string;
   language: string;
   expectedOutput?: string;
 }
-
-// Map frontend language labels to sandbox backend language codes (issue #71).
-const toSandboxLang = (label: string): string => {
-  const l = label.toLowerCase();
-  if (l.includes('cpp') || l.includes('c++') || l.includes('iot')) return 'cpp';
-  if (l === 'c') return 'c';
-  if (l.includes('python') || l.includes('micropython')) return 'python';
-  if (l.includes('js') || l.includes('javascript')) return 'javascript';
-  return 'c';
-};
 
 const CodePlayground: React.FC<CodePlaygroundProps> = ({
   initialCode,
@@ -29,6 +23,31 @@ const CodePlayground: React.FC<CodePlaygroundProps> = ({
   const [isRunning, setIsRunning] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
+  const draftStorageKey = useMemo(
+    () => draftKey('playground', `${language}_${hashDraftSeed(initialCode)}`),
+    [language, initialCode]
+  );
+  const { load: loadDraft, save: saveDraft, clear: clearDraft, savedAt: draftSavedAt } = useCodeDraft(draftStorageKey);
+  const hydratedRef = useRef(false);
+
+  // Restore a locally autosaved playground draft when the snippet/language changes.
+  useEffect(() => {
+    hydratedRef.current = false;
+    const saved = loadDraft();
+    setCode(saved !== null ? saved : initialCode);
+    setOutput([]);
+    setIsSuccess(false);
+    setRunError(null);
+    hydratedRef.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftStorageKey]);
+
+  // Debounced draft autosave (P3-002).
+  useEffect(() => {
+    if (!hydratedRef.current) return;
+    const timer = setTimeout(() => saveDraft(code), 400);
+    return () => clearTimeout(timer);
+  }, [code, saveDraft]);
 
   const handleRun = async () => {
     setIsRunning(true);
@@ -37,7 +56,7 @@ const CodePlayground: React.FC<CodePlaygroundProps> = ({
     setOutput([]);
     try {
       const res = await api.post('/sandbox/run', {
-        language: toSandboxLang(language),
+        language: toSandboxLanguage(language),
         code
       });
       const { stdout, stderr, exitCode, timedOut, compileError } = res.data;
@@ -80,33 +99,39 @@ const CodePlayground: React.FC<CodePlaygroundProps> = ({
 
   const handleReset = () => {
     setCode(initialCode);
+    clearDraft();
     setOutput([]);
     setIsSuccess(false);
     setRunError(null);
   };
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-950 overflow-hidden shadow-2xl my-6">
-      <div className="bg-slate-900 px-4 py-2 border-b border-slate-800 flex items-center justify-between">
+    <div className="rounded-2xl border border-nx-border bg-nx-bg overflow-hidden shadow-2xl my-6">
+      <div className="bg-nx-surface px-4 py-2 border-b border-nx-border flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Terminal size={14} className="text-blue-400" />
-          <span className="text-[12px] font-black text-slate-400 uppercase tracking-widest">
+          <span className="text-[12px] font-black text-nx-text-muted uppercase tracking-widest">
             {language} Interactive Sandbox
           </span>
+          {draftSavedAt && (
+            <span className="text-[12px] font-semibold text-emerald-500" role="status">
+              Draft saved
+            </span>
+          )}
         </div>
         <div className="flex gap-2">
-          <button
+          <button type="button"
             onClick={handleReset}
-            className="p-1.5 hover:bg-slate-800 rounded-lg text-slate-400 transition-colors"
+            className="p-1.5 hover:bg-nx-raised rounded-lg text-nx-text-muted transition-colors"
             title="Reset Code"
             aria-label="Reset code"
           >
             <RotateCcw size={14} />
           </button>
-          <button
+          <button type="button"
             onClick={handleRun}
             disabled={isRunning}
-            className="flex items-center gap-1.5 px-3 py-1 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-700 text-white rounded-lg text-[12px] font-black uppercase tracking-widest transition-all active:scale-95"
+            className="flex items-center gap-1.5 px-3 py-1 bg-blue-600 hover:bg-blue-700 disabled:bg-nx-raised text-white rounded-lg text-[12px] font-bold transition-all active:scale-95"
           >
             {isRunning ? (
               <span className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
@@ -119,21 +144,24 @@ const CodePlayground: React.FC<CodePlaygroundProps> = ({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2">
-        {/* Editor Area */}
-        <div className="p-4 border-r border-slate-800 bg-slate-950">
-          <textarea
+        {/* Editor Area — shared Monaco editor (P3-001) */}
+        <div className="p-3 border-r border-nx-border bg-nx-bg">
+          <CodeEditor
             value={code}
-            onChange={(e) => setCode(e.target.value)}
-            className="w-full h-48 bg-transparent text-cyan-400 font-mono text-xs focus:outline-none resize-none leading-relaxed"
-            spellCheck={false}
+            onChange={setCode}
+            language={language}
+            onRun={handleRun}
+            height={240}
+            ariaLabel={`${language} code editor`}
+            className="border-nx-border"
           />
         </div>
 
         {/* Output Area — overflow-x-auto + break-words so long stdout is never
             clipped (M-046 / RB-05). */}
-        <div className="p-4 bg-slate-950/50 min-h-[150px] font-mono text-[12px] space-y-1 overflow-x-auto">
-          <div className="flex items-center gap-2 mb-2 pb-1 border-b border-slate-900">
-            <span className="text-slate-600 uppercase font-black tracking-tighter">Console Output</span>
+        <div className="p-4 bg-nx-raised min-h-[150px] font-mono text-[12px] space-y-1 overflow-x-auto">
+          <div className="flex items-center gap-2 mb-2 pb-1 border-b border-nx-border">
+            <span className="text-nx-text-subtle uppercase font-black tracking-tighter">Console Output</span>
             {isSuccess && (
               <motion.span
                 initial={{ opacity: 0, scale: 0.8 }}
@@ -162,7 +190,7 @@ const CodePlayground: React.FC<CodePlaygroundProps> = ({
                   key={i}
                   initial={{ opacity: 0, x: -5 }}
                   animate={{ opacity: 1, x: 0 }}
-                  className={`${line === '--- stderr ---' ? 'text-yellow-500 font-bold' : 'text-slate-500'} break-words whitespace-pre-wrap`}
+                  className={`${line === '--- stderr ---' ? 'text-yellow-500 font-bold' : 'text-nx-text0'} break-words whitespace-pre-wrap`}
                 >
                   {line || ' '}
                 </motion.div>
@@ -172,8 +200,8 @@ const CodePlayground: React.FC<CodePlaygroundProps> = ({
         </div>
       </div>
 
-      <div className="bg-slate-900/40 px-4 py-2 text-[12px] text-slate-500 border-t border-slate-900 flex justify-between">
-        <span>Real execution sandbox · 3s timeout · 256 MB heap · rate-limited</span>
+      <div className="bg-nx-surface px-4 py-2 text-[12px] text-nx-text0 border-t border-nx-border flex justify-between">
+        <span>Real execution sandbox · 3s timeout · 256 MB heap · run with Ctrl/Cmd+Enter</span>
         <span>Environment: Isolated Process</span>
       </div>
     </div>

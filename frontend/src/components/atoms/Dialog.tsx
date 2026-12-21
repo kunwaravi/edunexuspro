@@ -192,7 +192,7 @@ const Dialog: React.FC<DialogProps> = ({
             >
               {busy && (
                 <div
-                  className="absolute inset-0 z-10 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm"
+                  className="absolute inset-0 z-10 flex items-center justify-center bg-nx-raised backdrop-blur-sm"
                   aria-hidden="true"
                 >
                   <Spinner size="lg" />

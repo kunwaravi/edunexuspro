@@ -48,12 +48,12 @@ const InternshipPrograms = () => {
       <div className="space-y-2">
         <h2
           id="available-programs-heading"
-          className="text-xl sm:text-2xl font-bold text-white flex items-center gap-3"
+          className="text-xl sm:text-2xl font-bold text-nx-text flex items-center gap-3"
         >
-          <Briefcase size={22} className="text-blue-400" aria-hidden="true" />
+          <Briefcase size={22} className="text-nx-signal" aria-hidden="true" />
           Available Internship Programs
         </h2>
-        <p className="text-slate-400 text-sm leading-relaxed">
+        <p className="text-nx-text-muted text-sm leading-relaxed">
           Open programs you can apply to right now. Select one to read the full brief and submit an
           application.
         </p>
@@ -83,30 +83,30 @@ const InternshipPrograms = () => {
               <Link
                 key={program.id}
                 to={`/internship/${program.slug}`}
-                className="group flex flex-col p-5 rounded-2xl bg-slate-900/40 border border-slate-800/65 hover:border-blue-500/40 hover:bg-slate-900/70 transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                className="group flex flex-col p-5 rounded-2xl bg-nx-surface border border-nx-border hover:border-blue-500/40 hover:bg-nx-surface/70 transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
               >
-                <h3 className="font-bold text-white text-base group-hover:text-blue-300 transition-colors">
+                <h3 className="font-bold text-nx-text text-base group-hover:text-nx-signal transition-colors">
                   {program.title}
                 </h3>
-                <p className="text-slate-400 text-xs sm:text-sm leading-relaxed mt-2 line-clamp-4">
+                <p className="text-nx-text-muted text-xs sm:text-sm leading-relaxed mt-2 line-clamp-4">
                   {program.description}
                 </p>
 
-                <div className="flex flex-wrap gap-2 mt-4 text-[12px] font-bold uppercase tracking-wider">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-950/40 border border-blue-900/40 text-blue-300">
+                <div className="flex flex-wrap gap-2 mt-4 text-[12px] font-semibold">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-950/40 border border-nx-border text-nx-signal">
                     <Clock size={12} aria-hidden="true" /> {program.duration}
                   </span>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-950/60 border border-slate-800 text-slate-300">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-nx-bg/60 border border-nx-border text-nx-text-muted">
                     <MapPin size={12} aria-hidden="true" /> {program.mode}
                   </span>
                   {category && (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-950/60 border border-slate-800 text-slate-400">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-nx-bg/60 border border-nx-border text-nx-text-muted">
                       <Tag size={12} aria-hidden="true" /> {category}
                     </span>
                   )}
                 </div>
 
-                <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-blue-400 group-hover:text-blue-300 transition-colors">
+                <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-nx-signal group-hover:text-nx-signal transition-colors">
                   View details &amp; apply
                   <ArrowRight size={14} aria-hidden="true" />
                 </span>

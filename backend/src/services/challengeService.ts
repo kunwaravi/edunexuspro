@@ -1,5 +1,6 @@
 import prisma from '../lib/prisma';
 import { AppError } from '../middleware/errorHandler';
+import { awardPointsWithClient } from './pointsService';
 
 // Ordered challenges for a course (grouped by module/week) with per-user completion flags
 export const getCourseChallenges = async (courseId: string, userId: number) => {
@@ -119,73 +120,28 @@ export const completeChallenge = async (userId: number, challengeId: number) => 
   });
 
   if (!existing) {
-    await prisma.challengeProgress.create({
-      data: {
-        userId,
-        courseId: challenge.courseId,
-        moduleId: challenge.moduleId,
-        challengeId
-      }
-    });
-
-    // Award XP (mirrors quizService's reward pattern)
-    const userRecord = await prisma.user.findUnique({ where: { id: userId } });
-    if (userRecord) {
-      await prisma.user.update({
-        where: { id: userId },
-        data: { points: userRecord.points + 10 }
-      });
-    }
-
-    // If every published challenge in this module is now complete, advance
-    // module + course progress. Runs only on a genuinely new completion, so a
-    // duplicate submission no longer fires these unnecessary DB queries.
-    const totalInModule = await prisma.challenge.count({
-      where: { moduleId: challenge.moduleId, isPublished: true }
-    });
-    const doneInModule = await prisma.challengeProgress.count({
-      where: { userId, moduleId: challenge.moduleId }
-    });
-
-    if (totalInModule > 0 && doneInModule >= totalInModule) {
-      await prisma.moduleProgress.upsert({
-        where: { userId_moduleId: { userId, moduleId: challenge.moduleId } },
-        update: { completed: true, quizPassed: true },
-        create: {
+    await prisma.$transaction(async (tx) => {
+      await tx.challengeProgress.create({
+        data: {
           userId,
           courseId: challenge.courseId,
           moduleId: challenge.moduleId,
-          completed: true,
-          quizPassed: true
+          challengeId
         }
       });
-
-      // totalModules derived from the DB (not the hardcoded /20 used in quizService)
-      const totalModules = await prisma.module.count({
-        where: { courseId: challenge.courseId }
+      // Centralized/idempotent XP award (P3-007).
+      await awardPointsWithClient(tx, {
+        userId,
+        points: 10,
+        sourceType: 'challenge',
+        sourceId: challengeId,
       });
-      const current = await prisma.courseProgress.findUnique({
-        where: { userId_courseId: { userId, courseId: challenge.courseId } }
-      });
+    });
 
-      const week = challenge.module.week;
-      if (week > (current?.weekCompleted || 0)) {
-        const progress = totalModules > 0 ? Math.min(Math.round((week / totalModules) * 100), 100) : 100;
-        const completed = totalModules > 0 && week >= totalModules;
-
-        await prisma.courseProgress.upsert({
-          where: { userId_courseId: { userId, courseId: challenge.courseId } },
-          update: { weekCompleted: week, progress, completed },
-          create: {
-            userId,
-            courseId: challenge.courseId,
-            weekCompleted: week,
-            progress,
-            completed
-          }
-        });
-      }
-    }
+    // Progress integrity: completing challenges awards challenge XP/progress
+    // only. It must NOT set ModuleProgress.quizPassed or advance course
+    // completion — those are earned by passing the module quiz (and final exam
+    // eligibility later).
   }
 
   const updatedUser = await prisma.user.findUnique({
@@ -200,4 +156,175 @@ export const completeChallenge = async (userId: number, challengeId: number) => 
     completed: !existing,
     updatedUser
   };
+};
+
+
+// --- Admin challenge management (P3-003) ----------------------------------
+
+export const CHALLENGE_TYPES = ['HTML', 'CSS', 'JavaScript', 'Python', 'C', 'C++', 'SQL'] as const;
+const VALID_CHALLENGE_TYPES = new Set<string>(CHALLENGE_TYPES);
+
+const normalizeAdminChallengeInput = (input: any) => {
+  const normalized: any = {};
+  if (input.title !== undefined) normalized.title = String(input.title).trim();
+  if (input.dashedName !== undefined) normalized.dashedName = String(input.dashedName).trim();
+  if (input.challengeType !== undefined) normalized.challengeType = String(input.challengeType).trim();
+  if (input.description !== undefined) normalized.description = String(input.description);
+  if (input.instructions !== undefined) normalized.instructions = String(input.instructions);
+  if (input.seedCode !== undefined) normalized.seedCode = String(input.seedCode);
+  if (input.solutionCode !== undefined) normalized.solutionCode = input.solutionCode === null ? null : String(input.solutionCode);
+  if (input.testCode !== undefined) normalized.testCode = String(input.testCode);
+  if (input.order !== undefined) normalized.order = Number(input.order);
+  if (input.isPublished !== undefined) normalized.isPublished = Boolean(input.isPublished);
+  if (input.moduleId !== undefined) normalized.moduleId = Number(input.moduleId);
+  if (input.hints !== undefined) normalized.hints = Array.isArray(input.hints) ? input.hints.map((h: any) => String(h).trim()).filter(Boolean) : [];
+  return normalized;
+};
+
+const assertValidChallengeFields = (data: any, opts: { requireCore?: boolean } = {}) => {
+  if (opts.requireCore) {
+    for (const field of ['title', 'dashedName', 'challengeType', 'moduleId']) {
+      if (data[field] === undefined || data[field] === null || data[field] === '' || (field === 'moduleId' && !Number.isFinite(data[field]))) {
+        throw new AppError(`${field} is required.`, 400);
+      }
+    }
+  }
+  if (data.challengeType !== undefined && !VALID_CHALLENGE_TYPES.has(data.challengeType)) {
+    throw new AppError(`challengeType must be one of: ${CHALLENGE_TYPES.join(', ')}.`, 400);
+  }
+  if (data.dashedName !== undefined && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(data.dashedName)) {
+    throw new AppError('dashedName must be lowercase letters/numbers separated by hyphens.', 400);
+  }
+  if (data.order !== undefined && (!Number.isFinite(data.order) || data.order < 0)) {
+    throw new AppError('order must be a non-negative number.', 400);
+  }
+  if (data.hints !== undefined && data.hints.length > 20) {
+    throw new AppError('At most 20 hints are allowed.', 400);
+  }
+};
+
+export const listChallengesAdmin = async (courseId?: string) => {
+  return prisma.challenge.findMany({
+    where: courseId ? { courseId } : {},
+    orderBy: [{ courseId: 'asc' }, { moduleId: 'asc' }, { order: 'asc' }],
+    include: { module: { select: { id: true, week: true, title: true } } },
+  });
+};
+
+export const listAdminChallengeModules = async (courseId: string) => {
+  const modules = await prisma.module.findMany({
+    where: { courseId },
+    orderBy: { week: 'asc' },
+    select: { id: true, week: true, title: true },
+  });
+  return modules;
+};
+
+export const createChallenge = async (raw: any) => {
+  const data = normalizeAdminChallengeInput(raw);
+  assertValidChallengeFields(data, { requireCore: true });
+  const moduleRecord = await prisma.module.findUnique({
+    where: { id: data.moduleId },
+    select: { id: true, courseId: true },
+  });
+  if (!moduleRecord) throw new AppError(`Module ${data.moduleId} not found.`, 404);
+
+  const duplicateName = await prisma.challenge.findUnique({
+    where: { courseId_dashedName: { courseId: moduleRecord.courseId, dashedName: data.dashedName } },
+    select: { id: true },
+  });
+  if (duplicateName) throw new AppError('A challenge with this dashedName already exists in this course.', 409);
+
+  if (data.order === undefined) {
+    const last = await prisma.challenge.findFirst({
+      where: { moduleId: data.moduleId },
+      orderBy: { order: 'desc' },
+      select: { order: true },
+    });
+    data.order = (last?.order ?? -1) + 1;
+  } else {
+    const conflict = await prisma.challenge.findUnique({
+      where: { moduleId_order: { moduleId: data.moduleId, order: data.order } },
+      select: { id: true },
+    });
+    if (conflict) throw new AppError('Another challenge already uses this order in the module.', 409);
+  }
+
+  return prisma.challenge.create({
+    data: {
+      courseId: moduleRecord.courseId,
+      moduleId: data.moduleId,
+      title: data.title,
+      dashedName: data.dashedName,
+      challengeType: data.challengeType,
+      description: data.description ?? '',
+      instructions: data.instructions ?? '',
+      seedCode: data.seedCode ?? '',
+      solutionCode: data.solutionCode ?? null,
+      testCode: data.testCode ?? '',
+      hints: data.hints ?? [],
+      order: data.order,
+      isPublished: data.isPublished ?? true,
+    },
+    include: { module: { select: { id: true, week: true, title: true } } },
+  });
+};
+
+export const updateChallenge = async (challengeId: number, raw: any) => {
+  const existing = await prisma.challenge.findUnique({ where: { id: challengeId } });
+  if (!existing) throw new AppError('Challenge not found.', 404);
+
+  const data = normalizeAdminChallengeInput(raw);
+  assertValidChallengeFields(data);
+
+  if (data.moduleId !== undefined && data.moduleId !== existing.moduleId) {
+    const moduleRecord = await prisma.module.findUnique({ where: { id: data.moduleId }, select: { id: true } });
+    if (!moduleRecord) throw new AppError(`Module ${data.moduleId} not found.`, 404);
+  }
+  const targetModuleId = data.moduleId ?? existing.moduleId;
+  const targetDashedName = data.dashedName ?? existing.dashedName;
+  if (targetDashedName !== existing.dashedName) {
+    const duplicateName = await prisma.challenge.findUnique({
+      where: { courseId_dashedName: { courseId: existing.courseId, dashedName: targetDashedName } },
+      select: { id: true },
+    });
+    if (duplicateName && duplicateName.id !== existing.id) {
+      throw new AppError('A challenge with this dashedName already exists in this course.', 409);
+    }
+  }
+  if (data.order !== undefined && (data.order !== existing.order || targetModuleId !== existing.moduleId)) {
+    const conflict = await prisma.challenge.findUnique({
+      where: { moduleId_order: { moduleId: targetModuleId, order: data.order } },
+      select: { id: true },
+    });
+    if (conflict && conflict.id !== existing.id) {
+      throw new AppError('Another challenge already uses this order in the module.', 409);
+    }
+  }
+
+  return prisma.challenge.update({
+    where: { id: challengeId },
+    data: {
+      moduleId: data.moduleId,
+      title: data.title,
+      dashedName: data.dashedName,
+      challengeType: data.challengeType,
+      description: data.description,
+      instructions: data.instructions,
+      seedCode: data.seedCode,
+      solutionCode: data.solutionCode,
+      testCode: data.testCode,
+      hints: data.hints,
+      order: data.order,
+      isPublished: data.isPublished,
+    },
+    include: { module: { select: { id: true, week: true, title: true } } },
+  });
+};
+
+export const deleteChallenge = async (challengeId: number) => {
+  const existing = await prisma.challenge.findUnique({ where: { id: challengeId }, select: { id: true } });
+  if (!existing) throw new AppError('Challenge not found.', 404);
+  await prisma.challenge.delete({ where: { id: challengeId } });
+  return { success: true };
 };

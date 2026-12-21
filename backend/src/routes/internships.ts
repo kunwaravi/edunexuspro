@@ -2,6 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { authenticateToken, isAdmin } from '../middleware/auth';
 import { InternshipService } from '../services/internshipService';
 import { CertificateService } from '../services/certificateService';
+import { validate, internshipRecordCreateSchema, internshipRecordUpdateSchema } from '../middleware/validation';
 
 const router = Router();
 
@@ -22,7 +23,7 @@ router.get('/', authenticateToken, isAdmin, async (req: any, res: Response, next
 });
 
 // Admin create
-router.post('/', authenticateToken, isAdmin, async (req: Request, res: Response, next: NextFunction) => {
+router.post('/', authenticateToken, isAdmin, validate(internshipRecordCreateSchema), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { userId, email, ...data } = req.body;
     const internship = await InternshipService.create(data, { userId, email });
@@ -50,7 +51,7 @@ router.get('/:id', authenticateToken, async (req: any, res: Response, next: Next
 });
 
 // Admin update
-router.put('/:id', authenticateToken, isAdmin, async (req: Request, res: Response, next: NextFunction) => {
+router.put('/:id', authenticateToken, isAdmin, validate(internshipRecordUpdateSchema), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const internship = await InternshipService.update(req.params.id as string, req.body, { confirm: req.body.confirm });
     res.json(internship);

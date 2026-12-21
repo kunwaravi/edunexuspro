@@ -7,12 +7,13 @@ export interface ChallengeSeed {
   moduleWeek: number;
   title: string;
   dashedName: string;
-  challengeType: 'HTML' | 'CSS' | 'JavaScript' | 'Python' | 'SQL';
+  challengeType: 'HTML' | 'CSS' | 'JavaScript' | 'Python' | 'C' | 'C++' | 'SQL';
   description: string;   // markdown (--description--)
   instructions: string;  // markdown (--instructions--)
   seedCode: string;      // starter code; for SQL = DB bootstrap SQL executed by the runner
   solutionCode?: string;
   testCode: string;      // JS assertions evaluated in the runner context
+  hints?: string[];      // progressive hints shown in the runner UI
   order: number;
 }
 
@@ -33,6 +34,7 @@ export const webDesignHtmlBasics: ChallengeSeed[] = [
       'Add a `p` element with the text `Hello Paragraph` below the existing `h1` element.',
     seedCode: '<h1>Hello World</h1>',
     solutionCode: '<h1>Hello World</h1>\n<p>Hello Paragraph</p>',
+    hints: ['Add a <p> element below the existing <h1> element.', 'Inside the paragraph, write exactly: Hello Paragraph'],
     testCode:
       "assert.equal(document.querySelectorAll('h1').length, 1, 'You should have an h1 element');\n" +
       "assert.equal(document.querySelector('h1').textContent.trim(), 'Hello World', 'Your h1 element should contain the text \"Hello World\"');\n" +
@@ -146,6 +148,7 @@ export const pythonBasics: ChallengeSeed[] = [
       'Write a line of Python code that prints the text `Hello, World!`.',
     seedCode: '# Write a line of code that prints: Hello, World!\n',
     solutionCode: 'print("Hello, World!")\n',
+    hints: ['Use the print() function with the string inside quotes.', 'Capitalization and the comma matter: print("Hello, World!")'],
     testCode:
       "assert.match(stdout.trim(), /Hello, World!/, 'Your code should print \"Hello, World!\"');",
     order: 0
@@ -204,6 +207,7 @@ export const sqlBasics: ChallengeSeed[] = [
       "INSERT INTO students VALUES (1, 'Riya', 85);\n" +
       "INSERT INTO students VALUES (2, 'Arjun', 92);",
     solutionCode: 'SELECT * FROM students;',
+    hints: ['Use SELECT with the * wildcard to return every column.', 'Finish the statement with FROM students;'],
     testCode:
       "assert.deepEqual([...result.columns].sort(), ['grade', 'id', 'name'], 'You should select all 3 columns');\n" +
       "assert.equal(result.values.length, 2, 'You should return 2 rows');",
@@ -231,8 +235,11 @@ export const sqlBasics: ChallengeSeed[] = [
   }
 ];
 
+import { allExtraChallengeSeeds } from './challengeExtraSeedData';
+
 export const allChallengeSeedBlocks: ChallengeSeed[] = [
   ...webDesignHtmlBasics,
   ...pythonBasics,
-  ...sqlBasics
+  ...sqlBasics,
+  ...allExtraChallengeSeeds
 ];

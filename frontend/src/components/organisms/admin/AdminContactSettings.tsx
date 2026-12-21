@@ -33,74 +33,74 @@ const AdminContactSettings: React.FC<AdminContactSettingsProps> = ({
   error,
   onRetry,
 }) => (
-  <div className="bg-slate-900/30 border border-slate-800 rounded-2xl p-6 space-y-6 animate-fade-in">
-    <div className="pb-2 border-b border-slate-800/80">
-      <h3 className="text-base font-bold text-slate-200 uppercase tracking-wider flex items-center gap-2">
+  <div className="bg-nx-surface border border-nx-border rounded-2xl p-6 space-y-6 animate-fade-in">
+    <div className="pb-2 border-b border-nx-border">
+      <h3 className="text-base font-bold text-nx-text tracking-wider flex items-center gap-2">
         <Settings size={18} className="text-cyan-400" /> Contact Support Settings
       </h3>
-      <p className="text-slate-400 text-xs mt-1">Configure company support metadata and contact desk parameters shown across the public portal.</p>
+      <p className="text-nx-text-muted text-xs mt-1">Configure company support metadata and contact desk parameters shown across the public portal.</p>
     </div>
 
     {error && <ErrorState title="Couldn't load contact settings" message={error} onRetry={onRetry} />}
 
     <form onSubmit={onSubmit} className="space-y-4 max-w-xl">
       <div className="space-y-1">
-        <label className="text-[12px] font-black uppercase tracking-wider text-slate-450">Company Name</label>
-        <input
+        <label className="text-[12px] font-semibold text-nx-text-muted">Company Name</label>
+        <input aria-label="e.g. EduNexus Pro"
           type="text"
           required
           value={settings.COMPANY_NAME}
           onChange={(e) => onSettingsChange(prev => ({ ...prev, COMPANY_NAME: e.target.value }))}
           placeholder="e.g. EduNexus Pro"
-          className="w-full bg-slate-950 border border-slate-850 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-650 transition outline-none"
+          className="w-full bg-nx-bg border border-nx-border focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 rounded-xl px-4 py-2.5 text-xs text-nx-text placeholder:text-nx-text-subtle transition outline-none"
         />
       </div>
 
       <div className="space-y-1">
-        <label className="text-[12px] font-black uppercase tracking-wider text-slate-450">Website URL</label>
-        <input
+        <label className="text-[12px] font-semibold text-nx-text-muted">Website URL</label>
+        <input aria-label="https://..."
           type="url"
           required
           value={settings.WEBSITE_URL}
           onChange={(e) => onSettingsChange(prev => ({ ...prev, WEBSITE_URL: e.target.value }))}
           placeholder="https://..."
-          className="w-full bg-slate-950 border border-slate-855 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-650 transition outline-none"
+          className="w-full bg-nx-bg border border-nx-border focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 rounded-xl px-4 py-2.5 text-xs text-nx-text placeholder:text-nx-text-subtle transition outline-none"
         />
       </div>
 
       <div className="space-y-1">
-        <label className="text-[12px] font-black uppercase tracking-wider text-slate-450">Support Email</label>
-        <input
+        <label className="text-[12px] font-semibold text-nx-text-muted">Support Email</label>
+        <input aria-label="support@..."
           type="email"
           required
           value={settings.CONTACT_EMAIL}
           onChange={(e) => onSettingsChange(prev => ({ ...prev, CONTACT_EMAIL: e.target.value }))}
           placeholder="support@..."
-          className="w-full bg-slate-950 border border-slate-855 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-650 transition outline-none"
+          className="w-full bg-nx-bg border border-nx-border focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 rounded-xl px-4 py-2.5 text-xs text-nx-text placeholder:text-nx-text-subtle transition outline-none"
         />
       </div>
 
       <div className="space-y-1">
-        <label className="text-[12px] font-black uppercase tracking-wider text-slate-450">Contact Mobile Number</label>
-        <input
+        <label className="text-[12px] font-semibold text-nx-text-muted">Contact Mobile Number</label>
+        <input aria-label="+91..."
           type="text"
           required
           value={settings.CONTACT_PHONE}
           onChange={(e) => onSettingsChange(prev => ({ ...prev, CONTACT_PHONE: e.target.value }))}
           placeholder="+91..."
-          className="w-full bg-slate-950 border border-slate-855 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-650 transition outline-none"
+          className="w-full bg-nx-bg border border-nx-border focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 rounded-xl px-4 py-2.5 text-xs text-nx-text placeholder:text-nx-text-subtle transition outline-none"
         />
       </div>
 
       <div className="space-y-1">
-        <label className="text-[12px] font-black uppercase tracking-wider text-slate-450">Business Hours</label>
-        <input
+        <label className="text-[12px] font-semibold text-nx-text-muted">Business Hours</label>
+        <input aria-label="Monday to Saturday | 10:00 AM - 6:00 PM (IST)"
           type="text"
           required
           value={settings.CONTACT_HOURS}
           onChange={(e) => onSettingsChange(prev => ({ ...prev, CONTACT_HOURS: e.target.value }))}
           placeholder="Monday to Saturday | 10:00 AM - 6:00 PM (IST)"
-          className="w-full bg-slate-950 border border-slate-855 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-650 transition outline-none"
+          className="w-full bg-nx-bg border border-nx-border focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 rounded-xl px-4 py-2.5 text-xs text-nx-text placeholder:text-nx-text-subtle transition outline-none"
         />
       </div>
 

@@ -3,10 +3,10 @@ name: CI/CD Pipeline
 on:
   push:
     branches:
-      - main
+      - master
   pull_request:
     branches:
-      - main
+      - master
 
 jobs:
   build-and-test:
@@ -58,4 +58,4 @@ jobs:
       #   run: docker-compose up -d
 
   # Deployment job will depend on where the user actually hosts this.
-  # For Vercel/Render, they auto-deploy on push to main, so this CI just acts as a gatekeeper.
+  # Repo default branch is master (live site deploys via scripts/deploy.sh).

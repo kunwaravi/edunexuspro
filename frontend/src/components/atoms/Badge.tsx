@@ -15,16 +15,17 @@ const Badge: React.FC<BadgeProps> = ({
   className = '',
   icon,
 }) => {
-  const baseStyles = 'inline-flex items-center gap-1.5 rounded font-black uppercase tracking-wider border';
-  
+  const baseStyles = 'inline-flex items-center gap-1.5 rounded font-semibold border';
+
+  // Semantic tone tokens (P6-001) — AA text on tinted surface in both themes.
   const variants = {
-    primary: 'bg-blue-500/10 border-blue-500/20 text-blue-400',
-    secondary: 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400',
-    accent: 'bg-amber-500/10 border-amber-500/20 text-amber-400',
-    neutral: 'bg-slate-800 border-slate-700 text-slate-300',
-    success: 'bg-green-500/10 border-green-500/20 text-green-400',
-    warning: 'bg-orange-500/10 border-orange-500/20 text-orange-400',
-    error: 'bg-red-500/10 border-red-500/20 text-red-400',
+    primary: 'bg-nx-primary/10 border-nx-primary/30 text-nx-primary',
+    secondary: 'bg-nx-success/10 border-nx-success/30 text-nx-success',
+    accent: 'bg-nx-warning/10 border-nx-warning/30 text-nx-warning',
+    neutral: 'bg-nx-raised border-nx-border text-nx-text-muted',
+    success: 'bg-nx-success/10 border-nx-success/30 text-nx-success',
+    warning: 'bg-nx-warning/10 border-nx-warning/30 text-nx-warning',
+    error: 'bg-nx-danger/10 border-nx-danger/30 text-nx-danger',
   };
 
   const sizes = {

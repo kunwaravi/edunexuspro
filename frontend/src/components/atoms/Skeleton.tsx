@@ -13,7 +13,7 @@ interface SkeletonProps {
 const Skeleton: React.FC<SkeletonProps> = ({ className = '', rounded = true }) => (
   <div
     aria-hidden="true"
-    className={`animate-pulse bg-slate-200 dark:bg-slate-800 ${rounded ? 'rounded-xl' : 'rounded-none'} ${className}`}
+    className={`animate-pulse bg-nx-border ${rounded ? 'rounded-nx-card' : 'rounded-none'} ${className}`}
   />
 );
 

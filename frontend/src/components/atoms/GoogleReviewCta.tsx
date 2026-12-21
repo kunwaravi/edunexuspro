@@ -21,7 +21,7 @@ const GoogleReviewCta: React.FC<{ variant?: Variant; className?: string }> = ({
   if (!hasGoogleReviewUrl) return null;
 
   const base =
-    'inline-flex items-center gap-2 font-black uppercase tracking-widest transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/60 rounded-xl';
+    'inline-flex items-center gap-2 font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/60 rounded-xl';
 
   // The inline variant is only 16px tall without vertical padding — below the
   // WCAG 2.5.8 minimum target size of 24x24 CSS px, and awkward to hit with a
@@ -30,7 +30,7 @@ const GoogleReviewCta: React.FC<{ variant?: Variant; className?: string }> = ({
   const styles =
     variant === 'card'
       ? 'px-6 py-3.5 bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500/20 hover:text-amber-300 text-xs'
-      : 'py-1.5 text-xs text-slate-400 hover:text-amber-400';
+      : 'py-1.5 text-xs text-nx-text-muted hover:text-amber-400';
 
   return (
     <a

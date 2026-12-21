@@ -7,104 +7,308 @@
    superseding the old `.light` !important override chain per-screen. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* #77 — Design system foundation tokens (Tailwind v4 @theme).
-   Shared brand tokens used by the light (overview) and dark (content) surfaces.
-   Screens consume these in Phase 3/4; the light-mode overrides below remain
-   until components are migrated to the tokens. */
-@theme {
-  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+/* ============================================================
+   Nexus Learning OS — design tokens (P6-001, fCC-style palette P6-006)
+   Original EduNexus design system. Tokens are runtime CSS custom
+   properties so `.light` can swap the palette without rebuilding
+   utilities; Tailwind utilities (`bg-nx-surface`, `text-nx-text-muted`,
+   `border-nx-border`, `rounded-nx-card`, …) read them through the
+   `@theme inline` block below.
 
-  /* Light mode */
-  --color-light-bg: #F6F8FB;
-  --color-light-surface: #FFFFFF;
-  --color-light-border: #E6EAF2;
-  --color-primary: #6366F1;        /* indigo — light mode primary */
-  --color-primary-hover: #4F46E5;
-  --color-success: #10B981;
-  --color-streak: #F59E0B;
-
-  /* Dark mode */
-  --color-dark-bg: #0A0F1E;
-  --color-dark-surface: #0F1629;
-  --color-dark-border: #1E293B;
-  --color-cyan-accent: #22D3EE;    /* dark mode primary */
-  --color-success-dark: #34D399;
-  --color-streak-dark: #FBBF24;
-
-  /* #47 — Non-standard slate/amber/emerald/indigo shades used across the
-     codebase (e.g. text-slate-450, text-slate-350). Tailwind v4 only
-     generates utilities for shades registered here; without these the
-     classes emit no rule and silently inherit a parent colour. Values are
-     interpolations between the adjacent standard Tailwind shades.
-
-     Master task §19: 550 and 650 were darkened by eye and failed WCAG AA on
-     the near-black page ground (#060709) — #58677E measured 3.51:1 and
-     #3D4B63 measured 2.29:1, against a 4.5:1 requirement. Both are used for
-     real supporting text, so the values were recomputed to clear 4.5:1 while
-     keeping the 450 > 550 > 650 ordering intact:
-       450 #7F90A5 = 6.17:1   550 #74849C = 5.30:1   650 #6A7890 = 4.51:1 */
-  --color-slate-250: #D6DEE9;
-  --color-slate-350: #AAB8CA;
-  --color-slate-355: #A5B4C6;
-  --color-slate-450: #7F90A5;
-  --color-slate-550: #74849C;
-  --color-slate-650: #6A7890;
-  --color-amber-450: #F6AC18;
-  --color-emerald-450: #23C98F;
-  --color-indigo-450: #7178F4;
-  --color-indigo-405: #8791FA;
-
-  /* M-034 — Remaining non-standard shades used across the codebase
-     (e.g. dark:border-slate-850, text-slate-455, to-blue-750, from-amber-750).
-     Same rule as #47: Tailwind v4 emits no utility for unregistered shades,
-     so these classes silently inherited a parent colour, kept a light border
-     in dark mode, or made gradient stops transparent. Values are
-     interpolations between the adjacent standard/registered Tailwind shades. */
-  --color-slate-405: #92A1B6;
-  --color-slate-455: #7C8DA2;
-  --color-slate-655: #3C4A62;
-  --color-slate-750: #293548;
-  --color-slate-850: #172033;
-  --color-slate-855: #161F32;
-  --color-slate-905: #0E1528;
-  --color-blue-450: #4E94F8;
-  --color-blue-750: #1E47C4;
-  --color-rose-450: #F85872;
-  --color-orange-750: #AE3B0F;
-  --color-amber-750: #A34A0C;
-}
-
+   Theme contract:
+     • Dark is the default palette (`:root` / `.dark`).
+     • ThemeContext adds `.light` on <html> to switch to light.
+     • Body text/background pairs clear WCAG AA (4.5:1);
+       `--nx-focus` is the single keyboard focus-ring colour.
+     • Code panes/editor/console stay dark in both themes.
+   Full reference: docs/design/DESIGN-SYSTEM.md
+   ============================================================ */
 :root {
   color-scheme: dark;
+
+  /* fCC-inspired dark navy + gold palette (P6-006) */
+  --nx-bg: #0A0A23;
+  --nx-surface: #1B1B32;
+  --nx-raised: #2A2A40;
+  --nx-border: #3B3B4F;
+  --nx-border-strong: #5A5A78;
+  --nx-text: #FFFFFF;
+  --nx-text-muted: #D0D0D5;
+  --nx-text-subtle: #A8A8C0;
+  --nx-primary: #F1BE32;
+  --nx-primary-strong: #F7CF5A;
+  --nx-on-primary: #0A0A23;
+  --nx-accent: #F1BE32;
+  --nx-accent-strong: #F7CF5A;
+  --nx-on-accent: #0A0A23;
+  --nx-signal: #99C9FF;
+  --nx-success: #ACD157;
+  --nx-on-success: #0A0A23;
+  --nx-warning: #F1BE32;
+  --nx-on-warning: #0A0A23;
+  --nx-danger: #FF7B72;
+  --nx-on-danger: #0A0A23;
+  --nx-gold: #D4AF37;
+  --nx-on-gold: #0A0A23;
+  --nx-focus: #99C9FF;
 }
-/* Task 2 — light mode renders native controls/scrollbars correctly instead of
-   inheriting the dark color-scheme. `.light` is toggled on <html> by
-   ThemeContext, so the selector never matches dark mode. */
+
+/* Light palette — toggled by ThemeContext via `.light` on <html>. */
 :root.light {
   color-scheme: light;
+
+  --nx-bg: #F5F6F7;
+  --nx-surface: #FFFFFF;
+  --nx-raised: #FFFFFF;
+  --nx-border: #D0D0D5;
+  --nx-border-strong: #A6A6BC;
+  --nx-text: #0A0A23;
+  --nx-text-muted: #3B3B4F;
+  --nx-text-subtle: #55556E;
+  --nx-primary: #8A5A00;
+  --nx-primary-strong: #6B4500;
+  --nx-on-primary: #FFFFFF;
+  --nx-accent: #F1BE32;
+  --nx-accent-strong: #DBA91F;
+  --nx-on-accent: #0A0A23;
+  --nx-signal: #002EAD;
+  --nx-success: #1A7F37;
+  --nx-on-success: #FFFFFF;
+  --nx-warning: #8A5A00;
+  --nx-on-warning: #FFFFFF;
+  --nx-danger: #C92A2A;
+  --nx-on-danger: #FFFFFF;
+  --nx-gold: #8A6A1F;
+  --nx-on-gold: #FFFFFF;
+  --nx-focus: #002EAD;
+}
+
+/* Expose the runtime tokens as Tailwind utilities. `inline` keeps every
+   utility pointing directly at the live CSS variable, so a theme switch
+   changes the computed value without regenerating CSS. */
+@theme inline {
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-nx-bg: var(--nx-bg);
+  --color-nx-surface: var(--nx-surface);
+  --color-nx-raised: var(--nx-raised);
+  --color-nx-border: var(--nx-border);
+  --color-nx-border-strong: var(--nx-border-strong);
+  --color-nx-text: var(--nx-text);
+  --color-nx-text-muted: var(--nx-text-muted);
+  --color-nx-text-subtle: var(--nx-text-subtle);
+  --color-nx-primary: var(--nx-primary);
+  --color-nx-primary-strong: var(--nx-primary-strong);
+  --color-nx-on-primary: var(--nx-on-primary);
+  --color-nx-accent: var(--nx-accent);
+  --color-nx-accent-strong: var(--nx-accent-strong);
+  --color-nx-on-accent: var(--nx-on-accent);
+  --color-nx-signal: var(--nx-signal);
+  --color-nx-success: var(--nx-success);
+  --color-nx-on-success: var(--nx-on-success);
+  --color-nx-warning: var(--nx-warning);
+  --color-nx-on-warning: var(--nx-on-warning);
+  --color-nx-danger: var(--nx-danger);
+  --color-nx-on-danger: var(--nx-on-danger);
+  --color-nx-gold: var(--nx-gold);
+  --color-nx-on-gold: var(--nx-on-gold);
+  --color-nx-focus: var(--nx-focus);
+
+  --radius-nx-control: 0.375rem;  /* 6px  — buttons, chips */
+  --radius-nx-card: 0.5rem;       /* 8px  — cards, inputs */
+  --radius-nx-panel: 0.75rem;     /* 12px — panels */
+  --radius-nx-dialog: 1rem;       /* 16px — modal dialogs */
+}
+
+@theme {
+  /* ── P6-006 — fCC-inspired radius scale (tighter, flatter chrome) ── */
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 1rem;
+
+  /* ── P6-006 — legacy palette remap ─────────────────────────────────
+     Older screens use raw Tailwind palette utilities (`bg-slate-900`,
+     `text-slate-400`, `bg-amber-500`, `text-blue-400` …). Mapping those
+     scales onto the navy/gold/blue/green families keeps every existing
+     screen coherent with the fCC-style design language without a
+     per-class rewrite. New UI should still prefer `nx-*` tokens. */
+  --color-slate-50: #FBFBFF;
+  --color-slate-100: #F8F8FE;
+  --color-slate-200: #F2F2FB;
+  --color-slate-250: #ECECF8;
+  --color-slate-300: #E4E4F3;
+  --color-slate-350: #D8D8EC;
+  --color-slate-355: #D2D2E8;
+  --color-slate-400: #C9C9E0;
+  --color-slate-405: #C0C0D8;
+  --color-slate-450: #B8B8D1;
+  --color-slate-455: #B2B2CC;
+  --color-slate-500: #ABABC6;
+  --color-slate-550: #9F9FBB;
+  --color-slate-600: #7A7A96;
+  --color-slate-650: #8585A0;
+  --color-slate-655: #494965;
+  --color-slate-700: #3B3B4F;
+  --color-slate-750: #34344F;
+  --color-slate-800: #2A2A40;
+  --color-slate-850: #262640;
+  --color-slate-855: #23233C;
+  --color-slate-900: #1B1B32;
+  --color-slate-905: #11112D;
+  --color-slate-950: #0A0A23;
+
+  /* Gold accent family (amber / yellow) */
+  --color-amber-50: #FFF9E6;
+  --color-amber-100: #FEF0C2;
+  --color-amber-200: #FBE39A;
+  --color-amber-300: #F8D574;
+  --color-amber-400: #F5C94E;
+  --color-amber-450: #F1BE32;
+  --color-amber-500: #F1BE32;
+  --color-amber-600: #D9A41F;
+  --color-amber-700: #B07F12;
+  --color-amber-750: #8A6200;
+  --color-amber-800: #6E4E00;
+  --color-amber-900: #4D3700;
+  --color-amber-950: #332400;
+  --color-yellow-100: #FEF0C2;
+  --color-yellow-200: #FBE39A;
+  --color-yellow-300: #F8D574;
+  --color-yellow-400: #F5C94E;
+  --color-yellow-500: #F1BE32;
+  --color-yellow-600: #D9A41F;
+  --color-yellow-700: #B07F12;
+
+  /* fCC blue family (blue / indigo / cyan / sky) */
+  --color-blue-50: #EEF6FF;
+  --color-blue-100: #D7E8FF;
+  --color-blue-200: #B3D4FF;
+  --color-blue-300: #99C9FF;
+  --color-blue-400: #99C9FF;
+  --color-blue-450: #7AB7FF;
+  --color-blue-500: #198EEE;
+  --color-blue-600: #1169C2;
+  --color-blue-700: #0D4F94;
+  --color-blue-750: #002EAD;
+  --color-blue-800: #00227A;
+  --color-blue-900: #001B5E;
+  --color-blue-950: #00113D;
+  --color-indigo-50: #EEF6FF;
+  --color-indigo-100: #D7E8FF;
+  --color-indigo-200: #B3D4FF;
+  --color-indigo-300: #99C9FF;
+  --color-indigo-400: #99C9FF;
+  --color-indigo-405: #85BBFF;
+  --color-indigo-450: #7AB7FF;
+  --color-indigo-500: #198EEE;
+  --color-indigo-600: #1169C2;
+  --color-indigo-700: #0D4F94;
+  --color-indigo-800: #00227A;
+  --color-indigo-900: #001B5E;
+  --color-cyan-50: #EEF6FF;
+  --color-cyan-100: #D7E8FF;
+  --color-cyan-200: #B3D4FF;
+  --color-cyan-300: #99C9FF;
+  --color-cyan-400: #99C9FF;
+  --color-cyan-500: #198EEE;
+  --color-cyan-600: #1169C2;
+  --color-cyan-700: #0D4F94;
+  --color-cyan-800: #00227A;
+  --color-cyan-900: #001B5E;
+  --color-cyan-950: #00113D;
+  --color-sky-50: #EEF6FF;
+  --color-sky-100: #D7E8FF;
+  --color-sky-200: #B3D4FF;
+  --color-sky-300: #99C9FF;
+  --color-sky-400: #99C9FF;
+  --color-sky-500: #198EEE;
+  --color-sky-600: #1169C2;
+  --color-sky-700: #0D4F94;
+  --color-sky-800: #00227A;
+  --color-sky-900: #001B5E;
+  --color-sky-950: #00113D;
+
+  /* fCC green family (emerald / green) */
+  --color-emerald-50: #F1F8E6;
+  --color-emerald-100: #E3F1CD;
+  --color-emerald-200: #CBE4A1;
+  --color-emerald-300: #B8DA7D;
+  --color-emerald-400: #ACD157;
+  --color-emerald-450: #9AC444;
+  --color-emerald-500: #7FB236;
+  --color-emerald-600: #2E7D32;
+  --color-emerald-700: #236327;
+  --color-emerald-800: #18451B;
+  --color-emerald-900: #103012;
+  --color-emerald-950: #0A1F0C;
+  --color-green-300: #B8DA7D;
+  --color-green-400: #ACD157;
+  --color-green-500: #7FB236;
+  --color-green-600: #2E7D32;
+  --color-green-700: #236327;
+
+  /* fCC red/coral family (red / rose) */
+  --color-red-50: #FFF0EE;
+  --color-red-100: #FFE0DC;
+  --color-red-200: #FFC1BB;
+  --color-red-300: #FFA39A;
+  --color-red-400: #FF7B72;
+  --color-red-500: #FF5A52;
+  --color-red-600: #D63031;
+  --color-red-700: #B02525;
+  --color-red-800: #8A1C1C;
+  --color-red-900: #661414;
+  --color-rose-50: #FFF0F3;
+  --color-rose-100: #FFE0E6;
+  --color-rose-200: #FFC1CD;
+  --color-rose-300: #FFA3B5;
+  --color-rose-400: #FF8FA3;
+  --color-rose-450: #FF6B82;
+  --color-rose-500: #E54862;
+  --color-rose-600: #C72C47;
+  --color-rose-700: #A01F36;
+
+  /* Secondary hues tuned toward the navy/gold palette */
+  --color-orange-400: #F5A94E;
+  --color-orange-500: #F59E0B;
+  --color-orange-600: #D97706;
+  --color-orange-750: #96500A;
+  --color-purple-300: #DBB8FF;
+  --color-purple-400: #C79BFF;
+  --color-purple-500: #A86EF0;
+  --color-purple-600: #8A4FD1;
+  --color-purple-700: #6D3AAD;
+  --color-violet-300: #DBB8FF;
+  --color-violet-400: #C79BFF;
+  --color-violet-500: #A86EF0;
+  --color-violet-600: #8A4FD1;
+  --color-teal-300: #A5E8DF;
+  --color-teal-400: #7DD3C8;
+  --color-teal-500: #2BB3A3;
+  --color-teal-600: #1E8C80;
+  --color-teal-700: #166B62;
 }
 
 /* #47 — Global keyboard focus visibility (a11y).
-   Every interactive element gets a visible focus ring when keyboard-navigated:
-   indigo in light mode, cyan in dark. `focus:`-only styles still win on mouse;
-   this fires purely for keyboard activation. */
+   Every interactive element gets a visible focus ring when keyboard-navigated.
+   `--nx-focus` is cyan in dark mode and Nexus indigo in light mode (set above).
+   `focus:`-only styles still win on mouse; this fires purely for keyboard
+   activation. */
 @layer base {
   :focus-visible {
-    outline: 2px solid var(--color-primary); /* #6366F1 — declared token */
+    outline: 2px solid var(--nx-focus);
     outline-offset: 2px;
-  }
-  .dark :focus-visible {
-    outline-color: var(--color-cyan-accent); /* #22D3EE — declared token */
   }
 }
 
 body {
   margin: 0;
   padding: 0;
-  background-color: #060709;
-  color: #f8fafc;
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-color: var(--nx-bg);
+  color: var(--nx-text);
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   min-height: 100vh;
   transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
@@ -132,21 +336,12 @@ body {
    it at the same layer, which is the intended relationship.
    ============================================================ */
 
-/* Premium Light Mode Styles Overrides */
+/* Legacy light-mode overrides (kept for older slate-styled screens only;
+   token-driven components — Navbar, Home, Courses, Login, primitives — follow
+   the :root.light palette automatically). */
 .light body {
-  background-color: #f1f5f9 !important;
-  color: #0f172a !important;
-}
-
-.light nav {
-  background-color: rgba(255, 255, 255, 0.8) !important;
-  border-color: #cbd5e1 !important;
-}
-
-.light nav span,
-.light nav Link,
-.light nav a {
-  color: #1e293b !important;
+  background-color: var(--nx-bg) !important;
+  color: var(--nx-text) !important;
 }
 
 .light .bg-slate-950,

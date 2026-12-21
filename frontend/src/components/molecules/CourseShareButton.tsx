@@ -83,7 +83,7 @@ const CourseShareButton: React.FC<CourseShareButtonProps> = ({
       onClick={handleShare}
       aria-label={`Share ${courseTitle}`}
       title={`Share ${courseTitle}`}
-      className={`${sizeClass} shrink-0 inline-flex items-center justify-center rounded-lg border border-slate-800 bg-slate-900/70 hover:border-slate-600 hover:text-white text-slate-400 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 active:scale-95`}
+      className={`${sizeClass} shrink-0 inline-flex items-center justify-center rounded-nx-control border border-nx-border bg-nx-surface text-nx-text-muted hover:text-nx-text hover:border-nx-border-strong hover:bg-nx-raised transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-nx-focus/60 active:scale-95`}
     >
       <Share2 size={16} />
     </button>

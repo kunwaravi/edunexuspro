@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import BackButton from '../components/atoms/BackButton';
 import api from '../api';
 import { useUI } from '../context/UIContext';
-import { Mail, ArrowLeft, ShieldAlert, KeyRound } from 'lucide-react';
+import { Mail, ShieldAlert, KeyRound } from 'lucide-react';
 import { motion } from 'framer-motion';
 import Button from '../components/atoms/Button';
 import Input from '../components/atoms/Input';
@@ -46,52 +47,55 @@ const ForgotPasswordPage = () => {
         transition={{ duration: 0.5 }}
         className="max-w-md w-full"
       >
-        <Card className="p-8 sm:p-10 border-slate-800/50 shadow-2xl relative overflow-hidden">
+        <div className="mb-4">
+          <BackButton />
+        </div>
+        <Card className="p-8 sm:p-10 border-nx-border shadow-xl relative overflow-hidden">
           <div className="absolute top-0 right-0 p-4 opacity-5">
-            <KeyRound size={120} className="text-blue-500" />
+            <KeyRound size={120} className="text-nx-signal" />
           </div>
 
           <div className="text-center relative z-10 mb-8">
-            <div className="inline-flex items-center justify-center p-3 bg-blue-600/10 rounded-2xl mb-6 border border-blue-500/20">
-              <ShieldAlert className="text-blue-500" size={28} />
+            <div className="inline-flex items-center justify-center p-3 bg-nx-raised rounded-nx-card mb-6 border border-nx-border">
+              <ShieldAlert className="text-nx-signal" size={28} />
             </div>
-            <h2 className="text-3xl font-black tracking-tight text-white uppercase italic">
-              Forgot <span className="text-blue-500">Password?</span>
-            </h2>
-            <p className="mt-3 text-xs font-bold text-slate-500 uppercase tracking-[0.2em]">
+            <h1 className="text-3xl font-extrabold tracking-tight text-nx-text">
+              Forgot <span className="text-nx-signal">Password?</span>
+            </h1>
+            <p className="mt-3 text-xs font-bold text-nx-text0 uppercase tracking-[0.2em]">
               Request a secure recovery link
             </p>
           </div>
 
           {success ? (
             <div className="space-y-6 text-center py-4 relative z-10">
-              <div className="w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mx-auto text-emerald-400">
-                <Mail size={32} className="animate-bounce" />
+              <div className="w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mx-auto text-nx-success">
+                <Mail size={32} className="" />
               </div>
               <div className="space-y-2">
-                <h3 className="text-white font-bold uppercase tracking-widest text-sm">Check Your Inbox</h3>
-                <p className="text-xs text-slate-450 font-bold leading-relaxed">
+                <h2 className="text-nx-text font-bold tracking-tight text-sm">Check Your Inbox</h2>
+                <p className="text-xs text-nx-text-muted leading-relaxed">
                   We've sent a cryptographic reset link to your registered email.
                 </p>
                 {resetUrl && (
-                  <div className="mt-4 p-3 rounded-xl bg-slate-950/60 border border-emerald-500/20">
-                    <p className="text-[12px] font-black uppercase tracking-widest text-emerald-400 mb-1">
+                  <div className="mt-4 p-3 rounded-xl bg-nx-raised border border-nx-success/30">
+                    <p className="text-[12px] font-bold text-nx-success mb-1">
                       Dev Mode — Reset Link
                     </p>
                     <a
                       href={resetUrl}
-                      className="text-xs text-emerald-400 underline break-all hover:text-emerald-300"
+                      className="text-xs text-nx-success underline break-all hover:text-nx-primary"
                     >
                       {resetUrl}
                     </a>
-                    <p className="text-[12px] text-slate-500 mt-1.5 leading-relaxed">
+                    <p className="text-[12px] text-nx-text0 mt-1.5 leading-relaxed">
                       Production sends this link by email instead.
                     </p>
                   </div>
                 )}
               </div>
               <Link to="/login" className="block pt-4">
-                <Button variant="outline" className="w-full uppercase tracking-widest text-[12px]">
+                <Button variant="outline" className="w-full text-[13px]">
                   Return to Login
                 </Button>
               </Link>
@@ -113,7 +117,7 @@ const ForgotPasswordPage = () => {
               <Button
                 type="submit"
                 isLoading={isLoading}
-                className="w-full h-14 font-black uppercase tracking-[0.15em] text-sm shadow-lg shadow-blue-600/20"
+                className="w-full h-14 font-black shadow-lg"
                 variant="accent"
               >
                 Send Reset Link
@@ -121,14 +125,7 @@ const ForgotPasswordPage = () => {
             </form>
           )}
 
-          <div className="mt-10 pt-8 border-t border-slate-800/50 text-center relative z-10">
-            <Link
-              to="/login"
-              className="text-slate-400 hover:text-white font-black uppercase tracking-widest text-[12px] transition inline-flex items-center gap-2"
-            >
-              <ArrowLeft size={14} /> Back to Sign In
-            </Link>
-          </div>
+
         </Card>
       </motion.div>
     </div>

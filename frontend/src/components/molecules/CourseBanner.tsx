@@ -34,7 +34,7 @@ const CourseBanner: React.FC<CourseBannerProps> = ({
   const showImage = resolved && !imgFailed;
 
   return (
-    <div className={`relative w-full ${aspectClass} overflow-hidden bg-slate-950/60`}>
+    <div className={`relative w-full ${aspectClass} overflow-hidden bg-nx-raised`}>
       {showImage ? (
         <img
           src={resolved!}
@@ -46,7 +46,7 @@ const CourseBanner: React.FC<CourseBannerProps> = ({
       ) : (
         <div className={`absolute inset-0 bg-gradient-to-br ${fallbackColor || 'from-blue-500 to-blue-700'} flex items-center justify-center`}>
           {FallbackIcon && (
-            <div className="text-white/85 drop-shadow-lg">
+            <div className="text-nx-text/85 drop-shadow-lg">
               <FallbackIcon size={44} strokeWidth={1.5} />
             </div>
           )}
@@ -57,7 +57,7 @@ const CourseBanner: React.FC<CourseBannerProps> = ({
       <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/70 to-transparent pointer-events-none" />
 
       {!showImage && (
-        <div className="absolute bottom-2 right-2 text-slate-400/80" aria-hidden="true">
+        <div className="absolute bottom-2 right-2 text-nx-text-muted/80" aria-hidden="true">
           <ImageOff size={14} />
         </div>
       )}

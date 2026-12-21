@@ -24,15 +24,15 @@ import {
 const LIMIT = 20;
 
 const STATUS_STYLES: Record<string, string> = {
-  APPLIED: 'bg-slate-100 dark:bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-500/25',
+  APPLIED: 'bg-slate-100 dark:bg-slate-500/10 text-nx-text-muted border-slate-200 dark:border-slate-500/25',
   SELECTED: 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-200 dark:border-indigo-500/25',
-  ACTIVE: 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/25',
-  COMPLETED: 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/25',
+  ACTIVE: 'bg-nx-accent/10 text-nx-primary border-amber-200 dark:border-amber-500/25',
+  COMPLETED: 'bg-nx-success/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/25',
 };
 
 const CERT_STYLES: Record<string, string> = {
-  PENDING: 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/25',
-  VERIFIED: 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/25',
+  PENDING: 'bg-nx-accent/10 text-nx-primary border-amber-200 dark:border-amber-500/25',
+  VERIFIED: 'bg-nx-success/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/25',
 };
 
 // Fields which, once a certificate is issued, print on the certificate — the
@@ -87,12 +87,12 @@ const initialsOf = (name?: string) =>
   (name || '?').split(' ').map((n) => n[0]).filter(Boolean).join('').slice(0, 2).toUpperCase() || '?';
 
 const inputCls =
-  'w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500 transition text-xs';
+  'w-full px-3 py-2 bg-nx-bg border border-nx-border rounded-xl text-nx-text placeholder:text-nx-text-subtle focus:outline-none focus:border-cyan-500 transition text-xs';
 // Light/dark-adaptive field style for the filter toolbar (which sits on the
 // adaptive white/slate-900 card, unlike the always-dark modal).
 const toolbarFieldCls =
-  'w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:outline-none focus:border-cyan-400 dark:focus:border-cyan-500 transition text-xs';
-const labelCls = 'text-[11px] font-black uppercase tracking-wider text-slate-400';
+  'w-full px-3 py-2 rounded-xl border border-nx-border bg-white dark:bg-nx-bg text-nx-text placeholder:text-nx-text-muted dark:placeholder:text-nx-text-subtle focus:outline-none focus:border-cyan-400 dark:focus:border-cyan-500 transition text-xs';
+const labelCls = 'text-[11px] font-semibold text-nx-text-muted';
 
 const InternshipAdmin = () => {
   const { confirmDialog, addToast } = useUI();
@@ -426,26 +426,26 @@ const InternshipAdmin = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+          <h2 className="text-xl font-extrabold tracking-tight text-nx-text flex items-center gap-2">
             <Briefcase size={20} className="text-cyan-500 dark:text-cyan-400" /> Internship Management
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-xs text-nx-text-muted mt-1">
             Create internship records, drive them through completion, and issue / verify certificates.
           </p>
         </div>
         <div className="flex gap-2">
-          <button
+          <button type="button"
             onClick={() => fetchList()}
             disabled={loading}
-            className="p-2.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-xl transition disabled:opacity-50"
+            className="p-2.5 bg-nx-raised border border-nx-border text-nx-text-muted hover:text-slate-900 dark:hover:text-nx-text rounded-xl transition disabled:opacity-50"
             title="Refresh"
             aria-label="Refresh internships"
           >
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
           </button>
-          <button
+          <button type="button"
             onClick={openCreate}
-            className="px-4 py-2.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white rounded-xl text-xs font-black uppercase tracking-wider transition shadow flex items-center gap-1.5 active:scale-95"
+            className="px-4 py-2.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white rounded-xl text-xs font-semibold transition shadow flex items-center gap-1.5 active:scale-95"
           >
             <Plus size={15} /> New Internship
           </button>
@@ -457,24 +457,24 @@ const InternshipAdmin = () => {
         {summaryCards.map((c) => (
           <div
             key={c.label}
-            className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-4"
+            className="rounded-2xl bg-nx-surface border border-nx-border shadow-sm p-4"
           >
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+            <p className="text-[10px] font-semibold text-nx-text-muted flex items-center gap-1.5">
               {c.icon} {c.label}
             </p>
-            <p className="text-2xl font-black mt-1 text-slate-900 dark:text-white">{c.value ?? 0}</p>
+            <p className="text-2xl font-black mt-1 text-nx-text">{c.value ?? 0}</p>
           </div>
         ))}
       </div>
 
       {/* Filters */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-4 space-y-3">
+      <div className="rounded-2xl bg-nx-surface border border-nx-border shadow-sm p-4 space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_180px_180px_180px_auto] gap-3 items-end">
           <div className="space-y-1.5">
-            <label className={labelCls + ' text-slate-400 dark:text-slate-500'}>Search</label>
+            <label className={labelCls + ' text-nx-text-muted dark:text-nx-text0'}>Search</label>
             <div className="relative">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-              <input
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-nx-text0" />
+              <input aria-label="Name, email or program…"
                 type="text"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
@@ -485,8 +485,8 @@ const InternshipAdmin = () => {
             </div>
           </div>
           <div className="space-y-1.5">
-            <label className={labelCls + ' text-slate-400 dark:text-slate-500'}>Domain</label>
-            <select
+            <label className={labelCls + ' text-nx-text-muted dark:text-nx-text0'}>Domain</label>
+            <select aria-label="Domain"
               value={filters.domain}
               onChange={(e) => {
                 setPage(1);
@@ -503,8 +503,8 @@ const InternshipAdmin = () => {
             </select>
           </div>
           <div className="space-y-1.5">
-            <label className={labelCls + ' text-slate-400 dark:text-slate-500'}>Status</label>
-            <select
+            <label className={labelCls + ' text-nx-text-muted dark:text-nx-text0'}>Status</label>
+            <select aria-label="Status"
               value={filters.status}
               onChange={(e) => {
                 setPage(1);
@@ -521,8 +521,8 @@ const InternshipAdmin = () => {
             </select>
           </div>
           <div className="space-y-1.5">
-            <label className={labelCls + ' text-slate-400 dark:text-slate-500'}>Certificate</label>
-            <select
+            <label className={labelCls + ' text-nx-text-muted dark:text-nx-text0'}>Certificate</label>
+            <select aria-label="Certificate"
               value={filters.certificate}
               onChange={(e) => {
                 setPage(1);
@@ -537,25 +537,25 @@ const InternshipAdmin = () => {
             </select>
           </div>
           <div className="flex gap-2 items-end">
-            <button
+            <button type="button"
               onClick={() => {
                 setSort((s) => (s === 'desc' ? 'asc' : 'desc'));
               }}
-              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white text-[11px] font-black uppercase flex items-center gap-1.5 transition"
+              className="px-3 py-2 rounded-xl border border-nx-border text-nx-text-muted hover:text-slate-900 dark:hover:text-nx-text text-[11px] font-semibold flex items-center gap-1.5 transition"
               title={sort === 'desc' ? 'Newest first — click for oldest' : 'Oldest first — click for newest'}
             >
               <ArrowUpDown size={13} /> {sort === 'desc' ? 'Newest' : 'Oldest'}
             </button>
-            <button
+            <button type="button"
               onClick={applySearch}
-              className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[11px] font-black uppercase tracking-wider transition hover:bg-slate-700 dark:hover:bg-slate-200"
+              className="px-4 py-2 rounded-xl bg-nx-surface dark:bg-white text-nx-text dark:text-slate-900 text-[11px] font-semibold transition hover:bg-nx-raised dark:hover:bg-slate-200"
             >
               Apply
             </button>
             {(filters.search || filters.domain || filters.status || filters.certificate) && (
-              <button
+              <button type="button"
                 onClick={resetFilters}
-                className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-400 hover:text-rose-500 transition"
+                className="p-2 rounded-xl border border-nx-border text-nx-text-muted hover:text-rose-500 transition"
                 title="Clear all filters"
                 aria-label="Clear filters"
               >
@@ -567,11 +567,11 @@ const InternshipAdmin = () => {
       </div>
 
       {/* Table */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      <div className="rounded-2xl bg-nx-surface border border-nx-border shadow-sm overflow-hidden">
         {error && (
           <div className="px-5 py-3 bg-rose-50 dark:bg-rose-500/10 border-b border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-400 text-xs font-semibold flex items-center justify-between gap-3">
             <span>{error}</span>
-            <button onClick={() => fetchList()} className="underline font-bold shrink-0">
+            <button type="button" onClick={() => fetchList()} className="underline font-bold shrink-0">
               Retry
             </button>
           </div>
@@ -579,13 +579,13 @@ const InternshipAdmin = () => {
         {showList ? (
           <div className="py-16 text-center space-y-3">
             <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-cyan-500 mx-auto"></div>
-            <p className="text-slate-500 dark:text-slate-400 font-bold uppercase tracking-widest text-xs">Loading internships…</p>
+            <p className="text-nx-text-muted font-semibold text-xs">Loading internships…</p>
           </div>
         ) : internships.length === 0 ? (
           <div className="py-16 text-center space-y-2">
-            <Briefcase size={32} className="mx-auto text-slate-300 dark:text-slate-600" />
-            <p className="text-sm font-bold text-slate-700 dark:text-slate-300">No internship records found</p>
-            <p className="text-xs text-slate-500">
+            <Briefcase size={32} className="mx-auto text-nx-text dark:text-nx-text-subtle" />
+            <p className="text-sm font-bold text-nx-text-muted">No internship records found</p>
+            <p className="text-xs text-nx-text0">
               {filters.search || filters.domain || filters.status || filters.certificate
                 ? 'Try clearing the filters, or create a new record.'
                 : 'Create your first internship record to get started.'}
@@ -596,7 +596,7 @@ const InternshipAdmin = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-left min-w-[1080px]">
                 <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-nx-border bg-nx-raised/40 text-[11px] font-semibold text-nx-text-muted">
                     <th className="px-4 py-3">Candidate</th>
                     <th className="px-4 py-3">Program / Domain</th>
                     <th className="px-4 py-3">Role</th>
@@ -621,7 +621,7 @@ const InternshipAdmin = () => {
                     return (
                       <tr
                         key={it.id}
-                        className="border-b border-slate-100 dark:border-slate-800/60 last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800/30 transition"
+                        className="border-b border-slate-100 dark:border-nx-border last:border-0 hover:bg-slate-50 dark:hover:bg-nx-raised transition"
                       >
                         <td className="px-4 py-3.5">
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -629,37 +629,37 @@ const InternshipAdmin = () => {
                               {initialsOf(it.user?.name)}
                             </div>
                             <div className="min-w-0">
-                              <p className="font-bold text-slate-800 dark:text-slate-200 truncate">{it.user?.name || `User #${it.userId}`}</p>
-                              <p className="text-[11px] text-slate-400 truncate font-mono">{it.user?.email || '—'}</p>
+                              <p className="font-bold text-nx-text truncate">{it.user?.name || `User #${it.userId}`}</p>
+                              <p className="text-[11px] text-nx-text-muted truncate font-mono">{it.user?.email || '—'}</p>
                             </div>
                           </div>
                         </td>
                         <td className="px-4 py-3.5">
-                          <p className="font-semibold text-slate-800 dark:text-slate-200 max-w-[180px] truncate" title={it.programTitle}>
+                          <p className="font-semibold text-nx-text max-w-[180px] truncate" title={it.programTitle}>
                             {it.programTitle}
                           </p>
-                          <p className="text-[11px] text-slate-400 uppercase font-bold tracking-wide">{it.domain || '—'}</p>
+                          <p className="text-[11px] text-nx-text-muted uppercase font-bold tracking-wide">{it.domain || '—'}</p>
                         </td>
-                        <td className="px-4 py-3.5 text-slate-600 dark:text-slate-300">{it.role || '—'}</td>
-                        <td className="px-4 py-3.5 text-slate-500 dark:text-slate-400 whitespace-nowrap">{fmtDate(it.startDate)}</td>
-                        <td className="px-4 py-3.5 text-slate-500 dark:text-slate-400 whitespace-nowrap">{fmtDate(it.endDate)}</td>
+                        <td className="px-4 py-3.5 text-nx-text-muted">{it.role || '—'}</td>
+                        <td className="px-4 py-3.5 text-nx-text-muted whitespace-nowrap">{fmtDate(it.startDate)}</td>
+                        <td className="px-4 py-3.5 text-nx-text-muted whitespace-nowrap">{fmtDate(it.endDate)}</td>
                         <td className="px-4 py-3.5">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${STATUS_STYLES[it.status] || STATUS_STYLES.APPLIED}`}>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${STATUS_STYLES[it.status] || STATUS_STYLES.APPLIED}`}>
                             {it.status || 'APPLIED'}
                           </span>
                         </td>
                         <td className="px-4 py-3.5">
                           {certChip ? (
                             <div className="flex flex-col items-start gap-1">
-                              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${certChip.cls}`}>
+                              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${certChip.cls}`}>
                                 {certChip.icon} {certChip.label}
                               </span>
-                              <span className="text-[10px] font-mono text-slate-400 max-w-[130px] truncate" title={cert.verificationCode}>
+                              <span className="text-[10px] font-mono text-nx-text-muted max-w-[130px] truncate" title={cert.verificationCode}>
                                 {cert.verificationCode}
                               </span>
                             </div>
                           ) : (
-                            <span className="text-[11px] text-slate-400 italic">
+                            <span className="text-[11px] text-nx-text-muted italic">
                               {it.status === 'COMPLETED'
                                 ? it.certificateEligible
                                   ? 'Not issued'
@@ -670,27 +670,27 @@ const InternshipAdmin = () => {
                         </td>
                         <td className="px-4 py-3.5">
                           <div className="flex items-center justify-end gap-1 flex-wrap">
-                            <button
+                            <button type="button"
                               onClick={() => openEdit(it)}
                               disabled={rowBusy}
-                              className="p-1.5 bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/20 border border-blue-200 dark:border-blue-500/25 hover:border-blue-400 dark:hover:border-blue-500/40 text-blue-600 dark:text-blue-400 rounded-lg transition active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
+                              className="p-1.5 bg-nx-signal/10 hover:bg-blue-100 dark:hover:bg-blue-500/20 border border-blue-200 dark:border-blue-500/25 hover:border-blue-400 dark:hover:border-blue-500/40 text-nx-signal rounded-lg transition active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
                               title="Edit record"
                               aria-label={`Edit internship ${it.programTitle}`}
                             >
                               <Edit3 size={14} />
                             </button>
                             {it.status !== 'COMPLETED' && (
-                              <button
+                              <button type="button"
                                 onClick={() => handleMarkComplete(it)}
                                 disabled={rowBusy}
-                                className="p-1.5 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-500/25 hover:border-emerald-400 dark:hover:border-emerald-500/40 text-emerald-600 dark:text-emerald-400 rounded-lg transition active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
+                                className="p-1.5 bg-nx-success/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-500/25 hover:border-emerald-400 dark:hover:border-emerald-500/40 text-nx-success rounded-lg transition active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
                                 title="Mark completed + certificate-eligible"
                                 aria-label={`Mark ${it.programTitle} completed`}
                               >
                                 <CheckCircle2 size={14} />
                               </button>
                             )}
-                            <button
+                            <button type="button"
                               onClick={() => handleGenerateCert(it)}
                               disabled={rowBusy || !canGenerate}
                               className="p-1.5 bg-violet-50 dark:bg-violet-500/10 hover:bg-violet-100 dark:hover:bg-violet-500/20 border border-violet-200 dark:border-violet-500/25 hover:border-violet-400 dark:hover:border-violet-500/40 text-violet-600 dark:text-violet-400 rounded-lg transition active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
@@ -709,40 +709,40 @@ const InternshipAdmin = () => {
                             </button>
                             {cert && (
                               <>
-                                <button
+                                <button type="button"
                                   onClick={() => handleView(it)}
                                   disabled={rowBusy}
-                                  className="p-1.5 bg-cyan-50 dark:bg-cyan-500/10 hover:bg-cyan-100 dark:hover:bg-cyan-500/20 border border-cyan-200 dark:border-cyan-500/25 hover:border-cyan-400 dark:hover:border-cyan-500/40 text-cyan-600 dark:text-cyan-400 rounded-lg transition active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
+                                  className="p-1.5 bg-cyan-50 dark:bg-cyan-500/10 hover:bg-cyan-100 dark:hover:bg-cyan-500/20 border border-cyan-200 dark:border-cyan-500/25 hover:border-cyan-400 dark:hover:border-cyan-500/40 text-nx-signal rounded-lg transition active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
                                   title="View certificate page"
                                   aria-label="View certificate"
                                 >
                                   <Eye size={14} />
                                 </button>
                                 {cert.verificationStatus === 'VERIFIED' ? (
-                                  <button
+                                  <button type="button"
                                     onClick={() => handleToggleVerify(it)}
                                     disabled={rowBusy}
-                                    className="p-1.5 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20 border border-rose-200 dark:border-rose-500/25 hover:border-rose-400 dark:hover:border-rose-500/40 text-rose-600 dark:text-rose-400 rounded-lg transition active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
+                                    className="p-1.5 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20 border border-rose-200 dark:border-rose-500/25 hover:border-rose-400 dark:hover:border-rose-500/40 text-nx-danger rounded-lg transition active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
                                     title="Un-verify certificate"
                                     aria-label="Un-verify certificate"
                                   >
                                     <ShieldAlert size={14} />
                                   </button>
                                 ) : (
-                                  <button
+                                  <button type="button"
                                     onClick={() => handleToggleVerify(it)}
                                     disabled={rowBusy}
-                                    className="p-1.5 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-500/25 hover:border-emerald-400 dark:hover:border-emerald-500/40 text-emerald-600 dark:text-emerald-400 rounded-lg transition active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
+                                    className="p-1.5 bg-nx-success/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-500/25 hover:border-emerald-400 dark:hover:border-emerald-500/40 text-nx-success rounded-lg transition active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
                                     title="Verify certificate"
                                     aria-label="Verify certificate"
                                   >
                                     <ShieldCheck size={14} />
                                   </button>
                                 )}
-                                <button
+                                <button type="button"
                                   onClick={() => handleCopyLink(it)}
                                   disabled={rowBusy}
-                                  className="p-1.5 bg-slate-100 dark:bg-slate-500/10 hover:bg-slate-200 dark:hover:bg-slate-500/20 border border-slate-200 dark:border-slate-500/25 hover:border-slate-400 dark:hover:border-slate-500/40 text-slate-600 dark:text-slate-300 rounded-lg transition active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
+                                  className="p-1.5 bg-slate-100 dark:bg-slate-500/10 hover:bg-slate-200 dark:hover:bg-slate-500/20 border border-slate-200 dark:border-slate-500/25 hover:border-slate-400 dark:hover:border-nx-border-strong/40 text-nx-text-muted rounded-lg transition active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
                                   title="Copy public verify link"
                                   aria-label="Copy verification link"
                                 >
@@ -750,10 +750,10 @@ const InternshipAdmin = () => {
                                 </button>
                               </>
                             )}
-                            <button
+                            <button type="button"
                               onClick={() => handleDelete(it)}
                               disabled={rowBusy || Boolean(cert)}
-                              className="p-1.5 bg-red-50 dark:bg-red-500/10 hover:bg-red-100 dark:hover:bg-red-500/20 border border-red-200 dark:border-red-500/25 hover:border-red-400 dark:hover:border-red-500/40 text-red-600 dark:text-red-400 rounded-lg transition active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
+                              className="p-1.5 bg-nx-danger/10 hover:bg-red-100 dark:hover:bg-red-500/20 border border-red-200 dark:border-red-500/25 hover:border-red-400 dark:hover:border-red-500/40 text-nx-danger rounded-lg transition active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
                               title={
                                 cert
                                   ? 'Delete is disabled while a certificate is issued — void the certificate first.'
@@ -772,26 +772,26 @@ const InternshipAdmin = () => {
               </table>
             </div>
             {/* Footer / pagination */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40">
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t border-nx-border bg-nx-raised/40">
+              <p className="text-[11px] text-nx-text-muted font-semibold">
                 {loading && internships.length > 0 ? 'Refreshing…' : `Showing ${internships.length} of ${total} record${total === 1 ? '' : 's'}`}
               </p>
               <div className="flex items-center gap-2">
-                <button
+                <button type="button"
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   disabled={page <= 1 || loading}
-                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-40 transition"
+                  className="p-1.5 rounded-lg border border-nx-border text-nx-text-muted hover:text-slate-900 dark:hover:text-nx-text disabled:opacity-40 transition"
                   aria-label="Previous page"
                 >
                   <ChevronLeft size={15} />
                 </button>
-                <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <span className="text-[11px] font-semibold text-nx-text-muted">
                   Page {page} / {totalPages}
                 </span>
-                <button
+                <button type="button"
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                   disabled={page >= totalPages || loading}
-                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-40 transition"
+                  className="p-1.5 rounded-lg border border-nx-border text-nx-text-muted hover:text-slate-900 dark:hover:text-nx-text disabled:opacity-40 transition"
                   aria-label="Next page"
                 >
                   <ChevronRight size={15} />
@@ -809,26 +809,26 @@ const InternshipAdmin = () => {
         closeOnBackdrop={false}
         title={editing ? 'Edit Internship Record' : 'New Internship Record'}
         size="xl"
-        backdropClassName="bg-slate-950/80 backdrop-blur-sm"
-        className="bg-slate-900 border-slate-800 rounded-2xl p-6 space-y-6"
+        backdropClassName="bg-nx-bg backdrop-blur-sm"
+        className="bg-nx-surface border-nx-border rounded-2xl p-6 space-y-6"
       >
-        <div className="flex justify-between items-center pb-4 border-b border-slate-800">
+        <div className="flex justify-between items-center pb-4 border-b border-nx-border">
           <div>
-            <h3 className="text-base font-black text-white uppercase tracking-wider flex items-center gap-2">
+            <h3 className="text-base font-extrabold text-nx-text tracking-wider flex items-center gap-2">
               {editing ? <Edit3 size={18} className="text-cyan-400" /> : <Plus size={18} className="text-cyan-400" />}
               {editing ? 'Edit Internship Record' : 'New Internship Record'}
             </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-nx-text-muted mt-0.5">
               {editing
                 ? `Editing #${editing.id} — ${editing.user?.name || ''}`
                 : 'Associate this internship with an existing candidate (users are never auto-created).'}
             </p>
           </div>
-          <button
+          <button type="button"
             onClick={closeModal}
             disabled={saving}
             aria-label="Close dialog"
-            className="text-slate-500 hover:text-white p-1 rounded-lg text-lg disabled:opacity-40"
+            className="text-nx-text0 hover:text-nx-text p-1 rounded-lg text-lg disabled:opacity-40"
           >
             ✕
           </button>
@@ -837,20 +837,20 @@ const InternshipAdmin = () => {
         <form onSubmit={handleSave} className="space-y-4 text-xs">
           {/* Candidate picker / read-only candidate */}
           {editing ? (
-            <div className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-950/50 p-3">
+            <div className="flex items-center gap-3 rounded-xl border border-nx-border bg-nx-raised p-3">
               <div className="w-9 h-9 rounded-full bg-gradient-to-br from-cyan-500 to-blue-600 text-white text-sm font-black flex items-center justify-center shrink-0">
                 {initialsOf(editing.user?.name)}
               </div>
               <div className="min-w-0">
-                <p className="font-bold text-slate-200 truncate">{editing.user?.name || `User #${editing.userId}`}</p>
-                <p className="text-[11px] text-slate-400 font-mono truncate">{editing.user?.email || '—'}</p>
+                <p className="font-bold text-nx-text truncate">{editing.user?.name || `User #${editing.userId}`}</p>
+                <p className="text-[11px] text-nx-text-muted font-mono truncate">{editing.user?.email || '—'}</p>
               </div>
             </div>
           ) : (
-            <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3 space-y-2">
+            <div className="rounded-xl border border-nx-border bg-nx-raised p-3 space-y-2">
               <label className={labelCls}>Candidate (existing user)</label>
               {loadingUsers ? (
-                <p className="text-[11px] text-slate-400">Loading candidates…</p>
+                <p className="text-[11px] text-nx-text-muted">Loading candidates…</p>
               ) : form.userId ? (
                 (() => {
                   const picked = users.find((u) => u.id === form.userId);
@@ -861,8 +861,8 @@ const InternshipAdmin = () => {
                           {initialsOf(picked?.name)}
                         </div>
                         <div className="min-w-0">
-                          <p className="font-bold text-slate-200 truncate">{picked?.name}</p>
-                          <p className="text-[11px] text-slate-400 font-mono truncate">{picked?.email}</p>
+                          <p className="font-bold text-nx-text truncate">{picked?.name}</p>
+                          <p className="text-[11px] text-nx-text-muted font-mono truncate">{picked?.email}</p>
                         </div>
                       </div>
                       <button
@@ -878,8 +878,8 @@ const InternshipAdmin = () => {
               ) : (
                 <>
                   <div className="relative">
-                    <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500" />
-                    <input
+                    <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-nx-text0" />
+                    <input aria-label="Search name, email or user id…"
                       type="text"
                       value={userQuery}
                       onChange={(e) => setUserQuery(e.target.value)}
@@ -887,9 +887,9 @@ const InternshipAdmin = () => {
                       className={`${inputCls} pl-8`}
                     />
                   </div>
-                  <div className="max-h-44 overflow-y-auto rounded-lg border border-slate-800 divide-y divide-slate-800/60">
+                  <div className="max-h-44 overflow-y-auto rounded-lg border border-nx-border divide-y divide-nx-border/60">
                     {filteredUsers.length === 0 ? (
-                      <p className="px-3 py-4 text-center text-[11px] text-slate-500">
+                      <p className="px-3 py-4 text-center text-[11px] text-nx-text0">
                         {users.length === 0 ? 'No candidates available.' : 'No matching candidates.'}
                       </p>
                     ) : (
@@ -898,20 +898,20 @@ const InternshipAdmin = () => {
                           key={u.id}
                           type="button"
                           onClick={() => setForm((f) => ({ ...f, userId: u.id }))}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-slate-800/60 transition"
+                          className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-nx-raised transition"
                         >
                           <div className="w-7 h-7 rounded-full bg-gradient-to-br from-cyan-500 to-blue-600 text-white text-[11px] font-black flex items-center justify-center shrink-0">
                             {initialsOf(u.name)}
                           </div>
                           <div className="min-w-0">
-                            <p className="font-bold text-slate-200 truncate text-xs">{u.name}</p>
-                            <p className="text-[11px] text-slate-400 font-mono truncate">{u.email}</p>
+                            <p className="font-bold text-nx-text truncate text-xs">{u.name}</p>
+                            <p className="text-[11px] text-nx-text-muted font-mono truncate">{u.email}</p>
                           </div>
                         </button>
                       ))
                     )}
                   </div>
-                  <p className="text-[10px] text-slate-500">{users.length} candidate(s) loaded.</p>
+                  <p className="text-[10px] text-nx-text0">{users.length} candidate(s) loaded.</p>
                 </>
               )}
             </div>
@@ -919,7 +919,7 @@ const InternshipAdmin = () => {
 
           <div className="space-y-1">
             <label className={labelCls}>Program Title *</label>
-            <input
+            <input aria-label="e.g. Embedded Systems Internship"
               type="text"
               required
               data-dialog-autofocus
@@ -933,7 +933,7 @@ const InternshipAdmin = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
               <label className={labelCls}>Domain *</label>
-              <input
+              <input aria-label="e.g. Electronics / IoT / Web"
                 type="text"
                 required
                 value={form.domain}
@@ -944,7 +944,7 @@ const InternshipAdmin = () => {
             </div>
             <div className="space-y-1">
               <label className={labelCls}>Role *</label>
-              <input
+              <input aria-label="e.g. Intern / Trainee Engineer"
                 type="text"
                 required
                 value={form.role}
@@ -958,7 +958,7 @@ const InternshipAdmin = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
               <label className={labelCls}>Start Date</label>
-              <input
+              <input aria-label="Start Date"
                 type="date"
                 value={form.startDate}
                 onChange={(e) => setForm((f) => ({ ...f, startDate: e.target.value }))}
@@ -967,7 +967,7 @@ const InternshipAdmin = () => {
             </div>
             <div className="space-y-1">
               <label className={labelCls}>End Date</label>
-              <input
+              <input aria-label="End Date"
                 type="date"
                 value={form.endDate}
                 onChange={(e) => setForm((f) => ({ ...f, endDate: e.target.value }))}
@@ -979,7 +979,7 @@ const InternshipAdmin = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
               <label className={labelCls}>Duration</label>
-              <input
+              <input aria-label="e.g. 6 weeks / 45 days"
                 type="text"
                 value={form.duration}
                 onChange={(e) => setForm((f) => ({ ...f, duration: e.target.value }))}
@@ -989,7 +989,7 @@ const InternshipAdmin = () => {
             </div>
             <div className="space-y-1">
               <label className={labelCls}>Institution</label>
-              <input
+              <input aria-label="e.g. EduNexus Pro"
                 type="text"
                 value={form.institution}
                 onChange={(e) => setForm((f) => ({ ...f, institution: e.target.value }))}
@@ -1002,7 +1002,7 @@ const InternshipAdmin = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
               <label className={labelCls}>Branch</label>
-              <input
+              <input aria-label="e.g. ECE / CSE"
                 type="text"
                 value={form.branch}
                 onChange={(e) => setForm((f) => ({ ...f, branch: e.target.value }))}
@@ -1012,7 +1012,7 @@ const InternshipAdmin = () => {
             </div>
             <div className="space-y-1">
               <label className={labelCls}>Session</label>
-              <input
+              <input aria-label="e.g. 2026 Summer"
                 type="text"
                 value={form.session}
                 onChange={(e) => setForm((f) => ({ ...f, session: e.target.value }))}
@@ -1025,7 +1025,7 @@ const InternshipAdmin = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
               <label className={labelCls}>Mentor Name</label>
-              <input
+              <input aria-label="e.g. Er. Gaurav Singh"
                 type="text"
                 value={form.mentorName}
                 onChange={(e) => setForm((f) => ({ ...f, mentorName: e.target.value }))}
@@ -1035,7 +1035,7 @@ const InternshipAdmin = () => {
             </div>
             <div className="space-y-1">
               <label className={labelCls}>Performance Grade</label>
-              <input
+              <input aria-label="e.g. A / B+"
                 type="text"
                 value={form.performanceGrade}
                 onChange={(e) => setForm((f) => ({ ...f, performanceGrade: e.target.value }))}
@@ -1047,7 +1047,7 @@ const InternshipAdmin = () => {
 
           <div className="space-y-1">
             <label className={labelCls}>Project Title</label>
-            <input
+            <input aria-label="Capstone / project completed during the internship"
               type="text"
               value={form.projectTitle}
               onChange={(e) => setForm((f) => ({ ...f, projectTitle: e.target.value }))}
@@ -1077,37 +1077,37 @@ const InternshipAdmin = () => {
                   type="checkbox"
                   checked={form.certificateEligible}
                   onChange={(e) => setForm((f) => ({ ...f, certificateEligible: e.target.checked }))}
-                  className="mt-0.5 h-4 w-4 rounded border-slate-700 bg-slate-950 text-cyan-500 focus:ring-cyan-500"
+                  className="mt-0.5 h-4 w-4 rounded border-nx-border bg-nx-bg text-cyan-500 focus:ring-cyan-500"
                 />
-                <span className="text-[11px] text-slate-300 font-semibold leading-snug">
+                <span className="text-[11px] text-nx-text font-semibold leading-snug">
                   Certificate eligible
-                  <span className="block text-[10px] text-slate-500 font-normal">
+                  <span className="block text-[10px] text-nx-text0 font-normal">
                     Allows a certificate to be generated for this record.
                   </span>
                 </span>
               </label>
             ) : (
-              <p className="text-[11px] text-slate-500 pt-5 leading-relaxed">
-                New records start <strong className="text-slate-300">APPLIED</strong> and are not yet
-                certificate-eligible. Use <strong className="text-slate-300">Mark Completed</strong> on the row
+              <p className="text-[11px] text-nx-text0 pt-5 leading-relaxed">
+                New records start <strong className="text-nx-text">APPLIED</strong> and are not yet
+                certificate-eligible. Use <strong className="text-nx-text">Mark Completed</strong> on the row
                 to complete + enable certificates.
               </p>
             )}
           </div>
 
-          <div className="flex justify-end gap-3 pt-4 border-t border-slate-800">
+          <div className="flex justify-end gap-3 pt-4 border-t border-nx-border">
             <button
               type="button"
               onClick={closeModal}
               disabled={saving}
-              className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold transition disabled:opacity-50"
+              className="px-4 py-2 bg-nx-raised hover:bg-nx-raised text-nx-text rounded-xl text-xs font-bold transition disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white rounded-xl text-xs font-black uppercase tracking-wider transition shadow disabled:opacity-50 flex items-center gap-1.5"
+              className="px-5 py-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white rounded-xl text-xs font-semibold transition shadow disabled:opacity-50 flex items-center gap-1.5"
             >
               {saving ? 'Saving…' : editing ? 'Save Changes' : 'Create Record'}
             </button>

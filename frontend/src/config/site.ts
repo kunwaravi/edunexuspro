@@ -9,16 +9,24 @@
 
 /**
  * EduNexus Pro's public Google Business / Maps review destination.
- *
- * A Maps short link is used rather than a `writereview?placeid=` deep link: the
- * short link is what the Business profile itself issues and it survives the
- * place ID changing, whereas a hard-coded place ID silently rots.
- *
- * Every consumer hides its CTA while this is blank, so an unconfigured value
- * never ships as a broken "Rate us" link. It is set, so the CTAs are live in
- * three places at once (Home trust section, Footer, Contact).
+ * Short link issued by the Business profile — survives place-ID changes.
  */
 export const GOOGLE_REVIEW_URL = 'https://maps.app.goo.gl/jMoKmvDUtxK4QsQP9';
 
+/** Official support email shown on the Contact page and used for form delivery. */
+export const SUPPORT_EMAIL = 'edunexuspro@gmail.com';
+
+/** Existing official social / support destinations (as used by the app). */
+export const TELEGRAM_URL = 'https://t.me/+tCapxtLwxNNlZjY1';
+export const LINKEDIN_URL = 'https://www.linkedin.com/company/edunexus-pro/';
+export const WHATSAPP_CONTACT_URL = 'https://wa.me/919625584195';
+export const WHATSAPP_CONTACT_DISPLAY = '+91 96255 84195';
+
 /** True when a real review destination is configured. */
 export const hasGoogleReviewUrl = GOOGLE_REVIEW_URL.trim().length > 0;
+
+/** True when an official Telegram destination is configured. */
+export const hasTelegramUrl = TELEGRAM_URL.trim().length > 0;
+
+/** True when an official LinkedIn page is configured. */
+export const hasLinkedInUrl = LINKEDIN_URL.trim().length > 0;

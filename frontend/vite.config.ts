@@ -5,6 +5,10 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   build: {
+    // The lazy Monaco editor core (editor.api) is a single ~2.8 MB raw chunk by
+    // design; our own gzip budget script (`npm run check:perf`) enforces its
+    // lazy budget and keeps initial JS/CSS within limits.
+    chunkSizeWarningLimit: 3000,
     rollupOptions: {
       output: {
         // Master task §23 — vendor splitting.
