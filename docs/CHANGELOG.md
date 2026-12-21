@@ -2,6 +2,22 @@
 
 Format: newest first. Every implementation phase/commit should add an entry with evidence references.
 
+## [2026-12-22] — Production new-content seed (owner-approved)
+
+### Executed
+- Fresh pre-seed production backup: `/root/edunexuspro-backups/nexus_pre_content_seed_20261222_040550.dump` (`chmod 600`, SHA-256 `e546d0c337a67c7c9485aa7c098332d3442894c8f77bfc10cf224a3af1be34eb`) + off-server copy `/home/abhi/edunexus-backups/` (checksum matched).
+- Ran idempotent seed scripts on production backend container:
+  1. `prisma/reseed_new_courses.ts` — created/published **25 new courses** (5 modules, 20 topics, 100 quiz questions each = 125 modules, 500 topics, 2,500 quiz questions). Existing 9 courses untouched.
+  2. `prisma/seed_learning_paths.ts` — **14 learning paths / 27 course links** (0 missing candidate courses).
+  3. `prisma/seed_internships.ts` — **8 open internship programs**.
+  4. `prisma/seed_workshops_labs.ts` — Python workshop (3 steps) + lab (1) seeded.
+  5. `prisma/seed.ts` — old course templates skipped; challenge blocks seeded (**25**); practice questions preserved (5 existing); settings preserved (5).
+
+### Verification (2026-12-22)
+- Production counts: Course **34** (all published; 25 new courses complete 5/20/100 each; 0 missing), Category 10, Module **305**, Topic **1207**, QuizQuestion **6758**, FinalExamQuestion 156, PracticeQuestion 5, Challenge **25**, LearningPath **14**, LearningPathCourse **27**, InternshipProgram **8**, WorkshopStep 3, Lab 1, Setting 5, LegacyCertificateRecord **40**.
+- Identity unchanged: 70 users / 1 ADMIN / digest `e8e8a027e24f769d89bd303d5b83d408`.
+- `/health` 200 CONNECTED; `/api/courses` 200 with **34** courses including new `MSExcel`; `/api/learning-paths` 200 with **14** paths; legacy cert verify sample 200 verified; admin login 200 ADMIN.
+
 ## [2026-12-22] — P7-006 final smoke + Phase 7 release report
 
 ### Added / Verified

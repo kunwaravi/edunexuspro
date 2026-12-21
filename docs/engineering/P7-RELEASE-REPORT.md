@@ -123,7 +123,7 @@ Also verified on production data: old certificates remain verifiable (40/40), 5 
 
 ## 8. Known limitations / follow-ups (non-blocking)
 
-1. **Production content seed not applied:** prod has the 9 legacy courses; `LearningPath` = 0 rows and new challenge/lab/workshop content tables are empty. New curriculum/paths seed requires owner decision and a controlled seed plan (do not run seed blindly on prod).
+1. **Production content seed — RESOLVED 2026-12-22:** see §11 addendum; 25 new courses + 14 learning paths + 8 internship programs + 25 challenges + sample workshop/lab seeded on production after fresh backup.
 2. **Legacy PENDING certificates:** 5 old records remain PENDING (still publicly reported pending, not verified); admin can verify them from the admin console if appropriate.
 3. **Legacy public verify scope:** SD-015 preservation covers CertificateRecord-backed credentials (v1/v2 training + internship). Ancient formula-only credential IDs (never stored in `CertificateRecord`) retain the pre-existing limitation once legacy progress/payments are absent.
 4. **Archive schema isolation:** `archive` schema has no Prisma model/API route; app DB user owns it. For stricter break-glass separation, move app runtime to a restricted DB role later.
@@ -157,3 +157,12 @@ Also verified on production data: old certificates remain verifiable (40/40), 5 
 | P7-006 final smoke + release report | VERIFIED 2026-12-22 |
 
 **Release status: VERIFIED — live at https://edunexus.kibm.in.**
+
+---
+
+## 11. Addendum — Production new-content seed (2026-12-22, owner-approved)
+
+- Pre-seed backup: `/root/edunexuspro-backups/nexus_pre_content_seed_20261222_040550.dump` (`chmod 600`, SHA-256 `e546d0c337a67c7c9485aa7c098332d3442894c8f77bfc10cf224a3af1be34eb`) + off-server copy (checksum matched).
+- Seeded on production: **25 new courses** (125 modules, 500 topics, 2,500 topic+chapter quiz questions), **14 learning paths** (27 course links), **8 internship programs**, Python **workshop** (3 steps) + **lab**, **25 interactive challenges**. Existing 9 legacy courses/practice/settings preserved; content scripts idempotent.
+- Verified production totals: Course **34** (all published; 0 new courses missing content), Category 10, Module **305**, Topic **1207**, QuizQuestion **6758**, FinalExamQuestion 156, PracticeQuestion 5, Challenge **25**, LearningPath **14**, LearningPathCourse **27**, InternshipProgram **8**, WorkshopStep 3, Lab 1, Setting 5, LegacyCertificateRecord **40**.
+- Identity unchanged (70 users / 1 ADMIN / digest `e8e8a027e24f769d89bd303d5b83d408`); `/health` 200 CONNECTED; `/api/courses` 200 (34 courses), `/api/learning-paths` 200 (14 paths), legacy verify sample 200 verified, admin login 200 ADMIN.
