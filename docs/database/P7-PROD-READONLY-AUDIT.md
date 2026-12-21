@@ -81,4 +81,4 @@ Already present despite drift: `User.avatarUrl/bio/isVerified/points/referralCod
 ## 8. Follow-ups / limitations
 
 - The extended read-only SQL query batch (duplicate training-certificate pairs, baseline table FK constraint names, full baseline column list, user sequence check) was **blocked by the auto-mode permission classifier ("Production Reads")**; it was not retried. Core schema/counts/identity drift above were obtained from the first read-only query batch. Those extra checks should be run (with permission) before G4 deploy.
-- No production writes, backups, resets, migrations, or deploys were performed.
+- No production writes, backups, resets, migrations, or deploys were performed during G2. (P7-002 production backup + throwaway restore test was completed afterward on 2026-12-22 — see `P7-READINESS-REPORT.md` §P7-002 production.)

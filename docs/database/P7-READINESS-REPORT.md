@@ -1,7 +1,7 @@
 # P7 Readiness Report — Migration, Regression & Owner-Gated Release (Phase 7)
 
-> **Date:** 2026-12-22 · **Status:** Local preparation complete; production steps remain **OWNER-GATED** (nothing production was read, backed up, reset or deployed).
-> **Repo state:** working tree (uncommitted) on `master`.
+> **Date:** 2026-12-22 · **Status:** Local preparation complete; G2 read-only audit + P7-002 prod backup/restore test done; remaining production steps (**G3 reset, G4 deploy, G6 SMTP**) remain **OWNER-GATED** (nothing production was reset, migrated or deployed).
+> **Repo state:** committed & pushed to `origin/master` (`299d6ea`, `5eee25a`; docs updated after).
 
 ## Completed locally (no production access)
 
@@ -28,6 +28,20 @@
 - Restore exit 0; **identical** counts on source and restore (User 2, Course 1, PracticeQuestion 5, Setting 5, archive rows 9) and identical User identity digest (`07d2831c0b3cbaf21f4d8bad2bad7c20`); restore DB dropped after test.
 - Production backup/restore still requires owner approval + maintenance window (use `scripts/deploy.sh` pre-deploy backup or `pg_dump -Fc` per plan; never touch co-tenant containers).
 
+### P7-002 (production) — Production DB backup + throwaway restore test (completed 2026-12-22)
+- **Backup taken (read-only on prod DB):**
+  - `/root/edunexuspro-backups/nexus_pre_p7_20261222_031402.dump` — `pg_dump -U nexusadmin -d nexus --no-owner -Fc` (997,552 bytes, `chmod 600`), SHA-256 `8f3dd4a9248139715b5ab1d6cbad283164e8aac41738da384113be7b3a0aec53`.
+  - `/root/edunexuspro-backups/nexus_pre_p7_20261222_031402.schema.sql` — `--schema-only --no-owner` (56,208 bytes, `chmod 600`), SHA-256 `29647a057d42038db0a2293387b349b5671e39e97fcdda45f897f75b883dcb57`.
+  - Off-server copies at `/home/abhi/edunexus-backups/` (`chmod 600`); local SHA-256 identical to VPS. Backup contains student PII — keep restricted, never print contents.
+  - Prod `/app/uploads` volume checked first: no uploads dir / nothing to back up.
+- **Restore test:** temporary `--rm` `postgres:15-alpine` container `edu_p7_restore_test` (`--network none`, no published ports, dump mounted read-only, unique temp DB) → `pg_restore --no-owner --no-privileges --single-transaction` exit 0.
+- **Verified on restored DB (matched G2 baseline exactly):**
+  - All 30 application tables: User 69, Course 9, Category 10, Module 180, Topic 705, QuizQuestion 4258, FinalExamQuestion 156, PracticeQuestion 5, PracticeAttempt 1, CertificateRecord 40, Payment 14, Coupon 2, CouponRedemption 0, Enrollment 14, CourseProgress 41, ModuleProgress 229, TopicProgress 77, QuizResult 519, Internship 1, Setting 5, all other activity tables 0.
+  - Identity invariants: admins 2, bcrypt hashes 69, digest `md5(id|email|password)` = `a0dcae962d455a2d32753620a2eceacd`.
+  - Financial: 14 VERIFIED payments, sum ₹7,988.
+  - Schema/migrations: `_prisma_migrations` 15 rows / 0 failed, 31 public tables, 39 FK constraints, `User.role` TEXT, `Payment.status` TEXT; 31 TABLE DATA entries in archive.
+- **Cleanup:** throwaway container removed (trap); prod `edunexuspro-*` containers untouched and healthy; production data unchanged.
+
 ### P7-003 — Old-student reset/archive implementation (ready & tested on throwaway DB)
 - Script: `backend/scripts/reset_legacy_entitlements.ts` (`npm run reset:legacy:dry` for dry run).
 - **Default = dry run** (writes nothing; prints per-table counts, payment count/sum by status, User count/admin/bcrypt-hash count + salted digest; no PII/secrets printed).
@@ -45,8 +59,8 @@
 
 | Gate | Action | Required before |
 |---|---|---|
-| G2 | **Read-only production audit** (schema/`_prisma_migrations`/table counts/user & admin counts/legacy totals; no writes, no secrets printed) | P7-001 |
-| P7-002 prod | **Production DB backup + restore test** on throwaway instance (maintenance window recommended) | P7-003/P7-005 |
+| G2 | **Read-only production audit** — **DONE 2026-12-22** (`docs/database/P7-PROD-READONLY-AUDIT.md`) | completed |
+| P7-002 prod | ~~Production DB backup + restore test on throwaway instance~~ **DONE 2026-12-22** (backup + off-server copy + restore verified on isolated throwaway container) | completed |
 | G3 | **Execute reset/archive** on production (`reset_legacy_entitlements --apply …`) after review of prod dry-run counts + verified backup | P7-003 execution |
 | G4 | **Production deploy** (push code to `master` first, then `scripts/deploy.sh` backup→rsync→build→up; container runs migrations) + admin credentials decision | P7-005 |
 

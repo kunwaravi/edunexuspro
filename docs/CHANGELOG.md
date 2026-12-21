@@ -2,6 +2,14 @@
 
 Format: newest first. Every implementation phase/commit should add an entry with evidence references.
 
+## [2026-12-22] — P7-002 production DB backup + throwaway restore test
+
+### Performed
+- **Production backup (read-only on prod):** `pg_dump -U nexusadmin -d nexus --no-owner -Fc` → `/root/edunexuspro-backups/nexus_pre_p7_20261222_031402.dump` (997,552 bytes, SHA-256 `8f3dd4a924813971…`, `chmod 600`) + `--schema-only` → `nexus_pre_p7_20261222_031402.schema.sql` (56,208 bytes, SHA-256 `29647a057d42038d…`). Off-server copies stored at `/home/abhi/edunexus-backups/` with matching checksums. Prod uploads volume had no files.
+- **Restore test:** isolated throwaway `postgres:15-alpine` container (`edu_p7_restore_test`, `--network none`, dump read-only) → `pg_restore --no-owner --no-privileges --single-transaction` exit 0.
+- **Verification:** restored counts matched G2 baseline for all 30 app tables (User 69, Course 9, CertificateRecord 40, Payment 14, QuizResult 519, CourseProgress 41, etc.); admins 2, bcrypt 69, identity digest `a0dcae962d455a2d32753620a2eceacd`, VERIFIED payments 14:₹7,988, `_prisma_migrations` 15/0 failed, 31 public tables, 39 FKs, role/status TEXT. Throwaway container removed; prod containers untouched/healthy; no production data changed.
+- Docs updated: tracker P7-002 VERIFIED, `P7-READINESS-REPORT.md`, `P7-PROD-READONLY-AUDIT.md`. Next owner gates: admin credentials, G6 SMTP, G3 dry-run/reset, G4 deploy.
+
 ## [2026-12-22] — G2 read-only production audit (P7-001)
 
 ### Findings recorded (`docs/database/P7-PROD-READONLY-AUDIT.md`)
