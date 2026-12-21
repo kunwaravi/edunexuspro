@@ -2,6 +2,25 @@
 
 Format: newest first. Every implementation phase/commit should add an entry with evidence references.
 
+## [2026-12-22] — SD-015 legacy certificate verification preservation fix (pre-G3)
+
+### Added / Changed
+- **Additive migration `20261222120000_legacy_certificate_registry`** + Prisma model `LegacyCertificateRecord`: public read-only snapshot of legacy credentials (credentialId, userId, type, version, verification status/timestamps, course/user display fields, training completion/grade, internship program/dates/grade). No relation to new entitlements/payments; not in archive schema.
+- **`src/lib/legacyCertificateRules.ts`**: pure snapshot builder + response builder matching pre-reset verify shapes for legacy v1 training (VERIFIED full display / PENDING no-PII), v2 training (minimal fields), and internship credentials (VERIFIED/PENDING).
+- **`certificateService.ts`**:
+  - `verifyCertificate` now falls back to `LegacyCertificateRecord` by credential ID when live `CertificateRecord` is absent (existing live behavior unchanged).
+  - `snapshotLegacyCertificates(tx)` captures all live records (using tx, pre-reset User/QuizResult/Internship/Course data) into `LegacyCertificateRecord` idempotently.
+  - `getAllCertificateRecords` merges live + legacy rows (`isLegacy: true`) so admin console can review legacy PENDING records; `setCredentialVerification` can verify/unverify legacy registry rows too.
+- **`reset_legacy_entitlements.ts`**: apply now requires `LegacyCertificateRecord` table; inside the apply transaction snapshots all live certificates BEFORE archiving/deleting and asserts snapshot count == live CertificateRecord count; dry-run reports registry readiness. Refuses apply if table missing (pre-migration).
+
+### Verification (2026-12-22)
+- Backend `npm test` **107 pass / 0 fail** (incl. 5 new `legacyCertificateRules` tests); `npm run build` clean.
+- Throwaway Postgres DB (all 34 migrations including new registry): seeded 6 legacy credentials (v1 verified+pending, v2 verified+pending, internship verified+pending), captured pre-reset `verifyCertificate` responses, ran reset dry-run + apply. Result:
+  - `verifyCertificate` responses after reset **byte-identical** to pre-reset for all 6 codes (`LEGACY_VERIFY_IDENTICAL=6/6`).
+  - Live CertificateRecord 6→0, Internship 2→0; LegacyCertificateRecord 0→6; identity digest + password hashes unchanged; profile/points reset.
+  - Admin legacy list includes all 6; legacy PENDING training + internship verify/unverify toggles work and return snapshot fields.
+- **Not yet on production:** new migration/code must be deployed before G3 apply; prod apply still requires fresh backup + fresh dry-run + explicit owner approval.
+
 ## [2026-12-22] — G4 production deploy + post-deploy smoke (P7-005/P7-006)
 
 ### Deployed

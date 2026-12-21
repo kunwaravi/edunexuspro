@@ -5,6 +5,7 @@ import { getCertificateEligibility } from './eligibilityService';
 import { CERTIFICATE_PAYMENT_PURPOSE } from '../lib/certificatePaymentRules';
 import { certificateReadinessError } from '../lib/internshipRules';
 import { notify } from './notificationService';
+import { buildLegacySnapshotRow, buildLegacyVerificationResponse } from '../lib/legacyCertificateRules';
 
 export class CertificateService {
   /**
@@ -294,6 +295,15 @@ export class CertificateService {
       return this.verifyIssuedCredential(record);
     }
 
+    // SD-015: legacy credentials preserved before the old-student reset.
+    // Their public verification must keep working without new-platform entitlement.
+    const legacyRecord = await prisma.legacyCertificateRecord.findUnique({
+      where: { credentialId: cleanId },
+    });
+    if (legacyRecord) {
+      return buildLegacyVerificationResponse(legacyRecord);
+    }
+
     // Legacy format: certificates issued before the random-ID fix. Parsed only
     // so already-printed credentials keep verifying. Do NOT extend this path.
     // SECURITY (#100): legacy IDs are GUESSABLE (`1000 + userId` + first name),
@@ -540,40 +550,143 @@ export class CertificateService {
   }
 
   /**
+   * SD-015: snapshot live CertificateRecord/Internship/User display data into
+   * LegacyCertificateRecord. Called by reset_legacy_entitlements inside the
+   * apply transaction BEFORE the live legacy rows and User profile fields are
+   * cleared. Idempotent via skipDuplicates.
+   */
+  static async snapshotLegacyCertificates(tx: any): Promise<number> {
+    const records = await tx.certificateRecord.findMany({
+      include: {
+        user: { include: { results: true } },
+        internship: { include: { user: { include: { results: true } } } },
+      },
+    });
+    if (records.length === 0) return 0;
+
+    const archivedAt = new Date();
+    const rows: any[] = [];
+    for (const record of records) {
+      const version = record.version || 'v1';
+      let courseName: string | null = null;
+      if (record.courseId) {
+        if (version === 'v2') {
+          const course = await tx.course.findUnique({
+            where: { id: record.courseId },
+            select: { title: true, certificateTitle: true },
+          });
+          courseName = course?.certificateTitle || course?.title || this.getDisplayCourseName(record.courseId);
+        } else {
+          courseName = this.getDisplayCourseName(record.courseId);
+        }
+      }
+      const isInternship = (record.certificateType || 'TRAINING') === 'INTERNSHIP';
+      const grade = !isInternship && record.courseId && record.user
+        ? this.calculateGrade(record.user.results || [], record.courseId)
+        : null;
+      rows.push(buildLegacySnapshotRow({
+        record,
+        user: record.user,
+        internship: record.internship,
+        courseName,
+        grade,
+        archivedAt,
+      }));
+    }
+
+    await tx.legacyCertificateRecord.createMany({ data: rows, skipDuplicates: true });
+    return rows.length;
+  }
+
+  /**
    * Issue #101: list every issued credential with its persisted verification
-   * status, so the admin console can show and toggle each one.
+   * status, so the admin console can show and toggle each one. Includes SD-015
+   * legacy registry rows so admins can still review/verify old PENDING records.
    */
   static async getAllCertificateRecords() {
-    return await prisma.certificateRecord.findMany({
-      include: {
-        user: {
-          select: { id: true, name: true, email: true }
-        }
+    const [live, legacy] = await Promise.all([
+      prisma.certificateRecord.findMany({
+        include: {
+          user: {
+            select: { id: true, name: true, email: true }
+          }
+        },
+        orderBy: { createdAt: 'desc' }
+      }),
+      prisma.legacyCertificateRecord.findMany({
+        orderBy: { originalCreatedAt: 'desc' }
+      }),
+    ]);
+
+    const legacyMapped = legacy.map((l) => ({
+      id: l.id,
+      userId: l.userId,
+      courseId: l.courseId,
+      internshipId: null,
+      certificateType: l.certificateType,
+      verificationCode: l.credentialId,
+      verificationStatus: l.verificationStatus,
+      verifiedAt: l.verifiedAt,
+      version: l.version,
+      issuedAt: l.issuedAt,
+      createdAt: l.originalCreatedAt,
+      isLegacy: true,
+      user: {
+        id: l.userId,
+        name: l.candidateName || '',
+        email: '',
       },
-      orderBy: { createdAt: 'desc' }
-    });
+    }));
+
+    return [...live, ...legacyMapped].sort(
+      (a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
   }
 
   /**
    * Issue #101: admin verify/un-verify a credential from the console.
-   * VERIFIED stamps verifiedAt; back to PENDING clears it.
+   * VERIFIED stamps verifiedAt; back to PENDING clears it. SD-015 legacy
+   * registry snapshots can be toggled the same way.
    */
   static async setCredentialVerification(recordId: string, verified: boolean) {
     const record = await prisma.certificateRecord.findUnique({
       where: { id: recordId }
     });
 
-    if (!record) return { error: 'Credential record not found.', status: 404 };
+    if (record) {
+      const updatedRecord = await prisma.certificateRecord.update({
+        where: { id: recordId },
+        data: {
+          verificationStatus: verified ? 'VERIFIED' : 'PENDING',
+          verifiedAt: verified ? new Date() : null
+        }
+      });
+      return { success: true, record: updatedRecord };
+    }
 
-    const updatedRecord = await prisma.certificateRecord.update({
-      where: { id: recordId },
-      data: {
-        verificationStatus: verified ? 'VERIFIED' : 'PENDING',
-        verifiedAt: verified ? new Date() : null
-      }
+    const legacyRecord = await prisma.legacyCertificateRecord.findUnique({
+      where: { id: recordId }
     });
+    if (legacyRecord) {
+      const updatedRecord = await prisma.legacyCertificateRecord.update({
+        where: { id: recordId },
+        data: {
+          verificationStatus: verified ? 'VERIFIED' : 'PENDING',
+          verifiedAt: verified ? new Date() : null
+        }
+      });
+      return {
+        success: true,
+        isLegacy: true,
+        record: {
+          ...updatedRecord,
+          verificationCode: updatedRecord.credentialId,
+          createdAt: updatedRecord.originalCreatedAt,
+        },
+      };
+    }
 
-    return { success: true, record: updatedRecord };
+    return { error: 'Credential record not found.', status: 404 };
   }
 
   /**

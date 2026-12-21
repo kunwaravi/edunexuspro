@@ -223,10 +223,12 @@ async function main() {
   const preservedBefore = await collectCounts(prisma, PRESERVED_TABLES, missingPreserved);
   const financial = await financialSummary(prisma);
   const identity = await identitySnapshot(prisma);
+  const legacyRegistryReady = await tableExists(prisma, 'LegacyCertificateRecord');
 
-  if (apply && (missingReset.length > 0 || missingPreserved.length > 0)) {
+  if (apply && (missingReset.length > 0 || missingPreserved.length > 0 || !legacyRegistryReady)) {
     console.error('✗ REFUSING TO APPLY — database schema is missing expected tables (pending migrations not applied):');
     for (const t of [...missingReset, ...missingPreserved]) console.error(`   - ${t}`);
+    if (!legacyRegistryReady) console.error('   - LegacyCertificateRecord (SD-015 legacy verification registry)');
     console.error('Apply pending migrations first, then re-run the dry run before --apply.');
     process.exit(1);
   }
@@ -236,6 +238,7 @@ async function main() {
   if (missingReset.length > 0 || missingPreserved.length > 0) {
     console.log(`\nTables not present yet (pending migrations; counted as 0): ${[...missingReset, ...missingPreserved].join(', ')}`);
   }
+  console.log(`\nSD-015 legacy verification registry: ${legacyRegistryReady ? 'ready' : 'ABSENT (pending migration 20261222120000_legacy_certificate_registry)'}`);
   console.log(`\nPayments before: count=${financial.paymentCount} totalAmount=${financial.paymentTotal} byStatus=${JSON.stringify(financial.statusBreakdown)}`);
   console.log(`Identity before: users=${identity.users} admins=${identity.admins} bcryptHashes=${identity.bcryptHashes} digest=${identity.identityDigest}`);
   console.log('User fields to reset: points, badges, grade, progress, courseType, streak, lastActiveAt, certificate dates, referral/referralBy/referredBy, reset/verification tokens, isVerified, avatar/bio/father/college/branch profiles, emailNotificationsEnabled. Preserved: id, email, password, name, role, createdAt.');
@@ -275,6 +278,27 @@ async function main() {
        ON CONFLICT (archive_run_id, user_id) DO NOTHING`,
       RUN_KEY,
     );
+
+    // 1b. SD-015: preserve public verification data for legacy certificates
+    // BEFORE deleting CertificateRecord/Internship rows and clearing User
+    // profile fields. The snapshot lives in public.LegacyCertificateRecord and
+    // grants no new-platform entitlement.
+    const legacyCountBefore = legacyRegistryReady ? await countTable(tx, 'LegacyCertificateRecord') : 0;
+    const certLiveCount = await countTable(tx, 'CertificateRecord');
+    if (certLiveCount > 0) {
+      if (!legacyRegistryReady) {
+        throw new Error('LegacyCertificateRecord table is missing — apply pending migrations before reset.');
+      }
+      const { CertificateService } = await import('../src/services/certificateService');
+      const snapshotRows = await CertificateService.snapshotLegacyCertificates(tx);
+      const legacyCountAfter = await countTable(tx, 'LegacyCertificateRecord');
+      if (snapshotRows !== certLiveCount || legacyCountAfter - legacyCountBefore !== certLiveCount) {
+        throw new Error(
+          `Legacy certificate snapshot mismatch: live=${certLiveCount} snapshotted=${snapshotRows} newRows=${legacyCountAfter - legacyCountBefore}`,
+        );
+      }
+      console.log(`SD-015 legacy certificates snapshotted before archive: ${snapshotRows}`);
+    }
 
     // 2. Archive every reset table row as a full JSONB snapshot, verify count, then delete only archived keys.
     for (const table of RESET_TABLES) {

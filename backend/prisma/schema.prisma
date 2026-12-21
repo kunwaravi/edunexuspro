@@ -426,6 +426,41 @@ model CertificateRecord {
   @@index([userId])
 }
 
+// SD-015: snapshot of legacy credentials taken before the old-student reset
+// deletes CertificateRecord/Internship rows and clears User profile fields.
+// Public verification falls back to this table so already-issued certificates
+// remain verifiable while granting no new-platform entitlements.
+model LegacyCertificateRecord {
+  id                 String    @id
+  credentialId       String    @unique
+  userId             Int
+  certificateType    String    @default("TRAINING") // TRAINING | INTERNSHIP
+  version            String    @default("v1") // v1 | v2
+  verificationStatus String    @default("PENDING") // PENDING | VERIFIED
+  verifiedAt         DateTime?
+  issuedAt           DateTime?
+  originalCreatedAt  DateTime
+  courseId           String?
+  courseName         String?
+  candidateName      String?
+  fatherName         String?
+  collegeName        String?
+  branchName         String?
+  grade              String?
+  completionDate     DateTime?
+  programTitle       String?
+  domain             String?
+  role               String?
+  duration           String?
+  startDate          DateTime?
+  endDate            DateTime?
+  performanceGrade   String?
+  archivedAt         DateTime  @default(now())
+
+  @@index([userId])
+  @@index([certificateType])
+}
+
 model Internship {
   id                  String    @id @default(cuid())
   userId              Int
