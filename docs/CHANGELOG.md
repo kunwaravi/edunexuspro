@@ -2,6 +2,15 @@
 
 Format: newest first. Every implementation phase/commit should add an entry with evidence references.
 
+## [2026-12-22] — G2 read-only production audit (P7-001)
+
+### Findings recorded (`docs/database/P7-PROD-READONLY-AUDIT.md`)
+- Production `_prisma_migrations`: 15 applied, 0 failed; repo has 33 migrations → 18 pending (incl. fresh-DB baseline + schema-drift reconcile). Prisma middle-inserted pending migration ordering validated on a throwaway DB.
+- Data: 69 users (2 admins, 69 bcrypt hashes; digest recorded), 9 courses, 180 modules, 705 topics, 4258 quiz questions, 40 certificates, 14 VERIFIED payments totaling ₹7,988, 14 enrollments, 41/229/77 progress rows, 519 quiz results, 1 internship, 2 coupons. All 8 baseline tables exist; 17 new tables and listed columns (User.avatarUploadId/emailNotificationsEnabled, CertificateRecord.version/issuedAt, QuizQuestion/FinalExamQuestion.explanation, Payment.purpose, etc.) are absent and covered by pending guarded migrations.
+- Safety checks: 0 duplicate referral codes (unique index exists), User.role/Payment.status already TEXT, options columns already TEXT[], SMTP_* env UNSET in backend container, `/health` OK.
+- Owner action items: production has **2 ADMIN accounts** — owner must designate the single shared admin and final credentials; SMTP config (G6) required for contact email delivery; backup/restore + extended read-only checks before G4.
+- No production writes/backups/resets/migrations/deploys performed. One extended read-only SQL batch was blocked by auto-mode ("Production Reads") and not retried.
+
 ## [2026-12-22] — Homepage CTA cards, floating help removal & history-aware back navigation
 
 ### Added / Changed
