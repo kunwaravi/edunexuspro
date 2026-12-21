@@ -73,8 +73,8 @@ Already present despite drift: `User.avatarUrl/bio/isVerified/points/referralCod
 
 ## 7. Findings requiring owner decisions before next gates
 
-1. **2 production ADMIN accounts** — owner must choose the single canonical shared admin (and final admin email/password) before G3/G4. `scripts/enforce_single_admin.ts` (dry-run default, `--apply` gated) exists for consolidation.
-2. **SMTP not configured** (`SMTP_*` all UNSET) — contact email delivery will honestly return 503 until G6 SMTP env is set in the backend container.
+1. **2 production ADMIN accounts** — **RESOLVED 2026-12-22:** canonical admin `admin@edunexuspro.com` (#74) created; old admins `admin@edunexus.kibm.in` (#1) and `admin@nexus.com` (#14) demoted to `USER` with locked random password hashes (rows preserved); prod `.env` `ADMIN_EMAIL`/`ADMIN_PASSWORD` updated; login API `200` role `ADMIN`. Post-rotation identity: 70 users, 1 ADMIN, digest `e8e8a027e24f769d89bd303d5b83d408` (varies from §2 baseline of 69 users/2 admins by design).
+2. **SMTP not configured** — **RESOLVED 2026-12-22:** Gmail SMTP `smtp.gmail.com:465` configured in prod `.env` (App Password stored only in prod `.env`), backend recreated healthy, test mail accepted (`250 2.0.0 OK`). Contact-form delivery becomes live with the pending G4 deploy.
 3. **18 schema migrations to apply** on deploy (additive/guarded); need backup + restore test (P7-002) before G4.
 4. Legacy data (40 certs, 14 payments ₹7,988, 14 enrollments, progress 41/229/77, 519 quiz results, 1 internship, etc.) still live; reset/archive script dry-run (G3) required before execution; official old-cert policy: remain publicly verifiable for college submission but grant no new-platform entitlements (SD-015).
 

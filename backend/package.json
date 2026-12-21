@@ -23,7 +23,8 @@
     "validate:content": "ts-node --transpile-only scripts/validate-content.ts",
     "validate:challenges": "ts-node --transpile-only scripts/validate-challenges.ts",
     "admin:enforce-single": "ts-node --transpile-only scripts/enforce_single_admin.ts",
-    "reset:legacy:dry": "ts-node --transpile-only scripts/reset_legacy_entitlements.ts --dry-run"
+    "reset:legacy:dry": "ts-node --transpile-only scripts/reset_legacy_entitlements.ts --dry-run",
+    "admin:set-canonical": "ts-node --transpile-only scripts/set_canonical_admin.ts"
   },
   "prisma": {
     "seed": "npx ts-node prisma/seed.ts"

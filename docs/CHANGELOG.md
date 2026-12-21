@@ -2,6 +2,15 @@
 
 Format: newest first. Every implementation phase/commit should add an entry with evidence references.
 
+## [2026-12-22] — Production SMTP configured + canonical admin account rotated (G6 + admin decision)
+
+### Added / Changed
+- `backend/scripts/set_canonical_admin.ts` (`npm run admin:set-canonical`) — owner-gated admin replacement: dry-run default; `--apply --confirm=REPLACE_ADMIN_ACCOUNT` requires `NEW_ADMIN_PASSWORD`; preserves old ADMIN user rows, demotes them to `USER`, replaces their password hash with random lockout hash and clears token fields; creates/replaces one canonical `ADMIN`. Tested on throwaway DB (2 admins → 1, old passwords fail, new password matches, idempotent).
+- `docker-compose.prod.yml` — backend now receives `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` from `.env`.
+- **Production admin rotated (2026-12-22):** created canonical admin `admin@edunexuspro.com` (#74); old admins `admin@edunexus.kibm.in` (#1) and `admin@nexus.com` (#14) demoted to `USER` + locked (accounts preserved, no rows deleted). Production `/docker/edunexuspro/.env` `ADMIN_EMAIL`/`ADMIN_PASSWORD` updated; backend recreated healthy; login API returned `200` with role `ADMIN`. Post-rotation identity check: 70 users, 1 ADMIN, 70 bcrypt hashes, digest `e8e8a027e24f769d89bd303d5b83d408`. New admin password delivered to owner privately — not recorded in repo.
+- **Production SMTP configured (2026-12-22):** Gmail SMTP `smtp.gmail.com:465`, sender `edunexuspro@gmail.com` via App Password stored only in production `.env` (`chmod 600`; backup made). Backend recreated healthy; test email through container nodemailer returned `250 2.0.0 OK` (Gmail accepted). Contact-form end-to-end delivery activates with the pending G4 deploy.
+- No production data reset/migration/deploy performed yet.
+
 ## [2026-12-22] — P7-002 production DB backup + throwaway restore test
 
 ### Performed

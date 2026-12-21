@@ -1,6 +1,6 @@
 # P7 Readiness Report — Migration, Regression & Owner-Gated Release (Phase 7)
 
-> **Date:** 2026-12-22 · **Status:** Local preparation complete; G2 read-only audit + P7-002 prod backup/restore test done; remaining production steps (**G3 reset, G4 deploy, G6 SMTP**) remain **OWNER-GATED** (nothing production was reset, migrated or deployed).
+> **Date:** 2026-12-22 · **Status:** Local preparation complete; G2 read-only audit + P7-002 prod backup/restore test done; G6 SMTP configured (test mail `250 OK`) and canonical admin rotated (`admin@edunexuspro.com`, old admins demoted/locked). Remaining production steps (**G3 reset, G4 deploy**) remain **OWNER-GATED** (nothing production was reset, migrated or deployed).
 > **Repo state:** committed & pushed to `origin/master` (`299d6ea`, `5eee25a`; docs updated after).
 
 ## Completed locally (no production access)
@@ -62,7 +62,8 @@
 | G2 | **Read-only production audit** — **DONE 2026-12-22** (`docs/database/P7-PROD-READONLY-AUDIT.md`) | completed |
 | P7-002 prod | ~~Production DB backup + restore test on throwaway instance~~ **DONE 2026-12-22** (backup + off-server copy + restore verified on isolated throwaway container) | completed |
 | G3 | **Execute reset/archive** on production (`reset_legacy_entitlements --apply …`) after review of prod dry-run counts + verified backup | P7-003 execution |
-| G4 | **Production deploy** (push code to `master` first, then `scripts/deploy.sh` backup→rsync→build→up; container runs migrations) + admin credentials decision | P7-005 |
+| G4 | **Production deploy** (push code to `master` first, then `scripts/deploy.sh` backup→rsync→build→up; container runs migrations) — admin credentials decision resolved 2026-12-22; SMTP configured | P7-005 |
+| G6 | **SMTP config** — **DONE 2026-12-22** (Gmail SMTP `smtp.gmail.com:465`, sender `edunexuspro@gmail.com`, prod test mail `250 OK`) | completed |
 
 ### Notes / risks for production apply
 - The two new migrations are idempotent on already-migrated production tables (`IF NOT EXISTS`, guarded enum/type checks, conditional `options` conversion), but **production schema must be inspected read-only first**:
