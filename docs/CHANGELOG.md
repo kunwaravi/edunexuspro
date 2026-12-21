@@ -2,6 +2,23 @@
 
 Format: newest first. Every implementation phase/commit should add an entry with evidence references.
 
+## [2026-12-22] — G3 production reset/archive APPLIED (owner-approved)
+
+### Executed
+- Backend quiesced (`docker compose stop backend`), then ran inside `edunexuspro-backend` image:
+  `ts-node --transpile-only scripts/reset_legacy_entitlements.ts --apply --confirm=RESET_LEGACY_ENTITLEMENTS --backup-ref=/root/edunexuspro-backups/nexus_pre_reset_20261222_035651.dump --approved-by=Owner-Avinash-2026-12-22-chat`
+  and restarted backend (healthy).
+- **SD-015 snapshot first:** 40 legacy certificates copied into `LegacyCertificateRecord` (39 TRAINING + 1 INTERNSHIP; 35 VERIFIED + 5 PENDING; all v1) before archive/delete.
+- **Archive/delete:** 938 rows archived to `archive.legacy_rows` across reset tables; 70 `archive.user_reset_snapshots`; ledger `reset_legacy_entitlements_v1` = `APPLIED` with backup ref/approver/identity digest `e8e8a027e24f769d89bd303d5b83d408`. Payments archived: 14 / ₹7,988.
+- **Live reset tables after apply:** all 25 tables at 0 (`CertificateRecord`, `Internship`, `Payment`, `Enrollment`, `CourseProgress`, `ModuleProgress`, `TopicProgress`, `QuizResult`, `PracticeAttempt`, `Coupon`, etc.).
+- **Identity preserved:** 70 users, 1 ADMIN, digest `e8e8a027e24f769d89bd303d5b83d408` unchanged; password hashes preserved.
+
+### Post-G3 verification
+- `/health` `200 CONNECTED`; backend healthy.
+- All **40/40** legacy credential IDs verified via deployed `CertificateService.verifyCertificate` matching their snapshot status (35 verified=true, 5 pending=false; 0 failures); public HTTP verify sample `200 verified:true`; no legacy courseName/candidateName missing.
+- Admin login `200 ADMIN`; `/api/admin/account` 200; `/api/admin/overview` 200; `/api/certificate/admin/all` 200 with 40 records (all `isLegacy:true`).
+- Public API `/api/courses` 200, `/api/learning-paths` 200; frontend/public site unaffected.
+
 ## [2026-12-22] — SD-015 fix deployed to production + fresh pre-reset backup/restore + dry-run
 
 ### Performed

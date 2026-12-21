@@ -1,6 +1,6 @@
 # P7 Readiness Report — Migration, Regression & Owner-Gated Release (Phase 7)
 
-> **Date:** 2026-12-22 · **Status:** G2 audit, P7-002 backup/restore, G6 SMTP, canonical admin rotation and **G4 production deploy** completed. Production: 33 migrations applied, backend/frontend healthy, core smoke pass. Remaining owner-gated step: **G3 reset/archive apply — currently blocked on an SD-015 fix** (reset must preserve public verification for already-issued legacy certificates).
+> **Date:** 2026-12-22 · **Status:** G2 audit, P7-002 backup/restore, G6 SMTP, canonical admin rotation, G4 production deploy (SD-015 fix deployed, 34 migrations) and **G3 reset/archive APPLIED** completed. Production reset done: legacy activity archived to `archive`, 40 legacy certs preserved in `LegacyCertificateRecord` (verify 40/40 OK), identity unchanged (70 users / 1 ADMIN / digest `e8e8a027…`), backend healthy. Remaining: P7-006 final release entry + post-reset new certificate journey smoke.
 > **Repo state:** committed & pushed to `origin/master` (`299d6ea`, `5eee25a`; docs updated after).
 
 ## Completed locally (no production access)
@@ -61,7 +61,7 @@
 |---|---|---|
 | G2 | **Read-only production audit** — **DONE 2026-12-22** (`docs/database/P7-PROD-READONLY-AUDIT.md`) | completed |
 | P7-002 prod | ~~Production DB backup + restore test on throwaway instance~~ **DONE 2026-12-22** (backup + off-server copy + restore verified on isolated throwaway container) | completed |
-| G3 | **Execute reset/archive** on production — **ready, awaiting explicit owner approval.** SD-015 fix deployed 2026-12-22 (34 migrations, registry table present, legacy verify 200 verified). Fresh backup `nexus_pre_reset_20261222_035651.dump` (`4751d9c2…`, off-server copy) restore-tested on isolated throwaway. Fresh dry-run: registry ready; Cert 40, Internship 1, TopicProgress 77, ModuleProgress 229, CourseProgress 41, PracticeAttempt 1, QuizResult 519, Payment 14 / ₹7,988, Coupon 2, Enrollment 14; identity 70 users / 1 ADMIN / digest `e8e8a027…`. No writes performed | P7-003 execution |
+| G3 | **Execute reset/archive** — **DONE 2026-12-22 (owner-approved).** Backend quiesced; apply with backup `nexus_pre_reset_20261222_035651.dump`; 40 legacy certs snapshotted to `LegacyCertificateRecord`, 938 rows archived + 70 user snapshots, all 25 live reset tables 0, identity unchanged (70 users / 1 ADMIN / digest `e8e8a027…`), 40/40 legacy verify status matches, public verify 200 verified, admin login/list 200, backend healthy | completed |
 | G4 | **Production deploy** — **DONE 2026-12-22** (`scripts/deploy.sh`; pre-deploy backup `nexus_20261221_221603.sql`; 33 migrations applied/0 failed; 17 new tables; containers healthy; public/internal 200; admin login 200; SMTP deploy check sent; courses 9, learning paths 0) | completed |
 | G6 | **SMTP config** — **DONE 2026-12-22** (Gmail SMTP `smtp.gmail.com:465`, sender `edunexuspro@gmail.com`, prod test mail `250 OK`) | completed |
 
