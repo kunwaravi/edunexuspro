@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { getUserById } from '../services/authService';
 import { getRequiredEnv } from '../lib/env';
+import { EMAIL_NOT_VERIFIED_CODE, isVerificationRequired } from '../lib/authRules';
 
 // SECURITY (#65): fail-fast — no hardcoded fallback secret.
 const JWT_SECRET = getRequiredEnv('JWT_SECRET');
@@ -20,6 +21,15 @@ export const authenticateToken = async (req: Request, res: Response, next: NextF
     // algorithm is accepted as long as it verifies against this secret.
     const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }) as any;
     const user = await getUserById(decoded.userId);
+
+    // Backend-enforced email verification gate. ADMIN is exempt by role (its
+    // isVerified flag stays untouched); existing users are grandfathered.
+    if (isVerificationRequired(user)) {
+      return res.status(403).json({
+        message: 'Please verify your email address to access your account.',
+        code: EMAIL_NOT_VERIFIED_CODE,
+      });
+    }
 
     req.user = user;
     next();

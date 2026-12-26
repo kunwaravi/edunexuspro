@@ -10,7 +10,7 @@ import { logger } from '../lib/logger';
  */
 export type MailResult =
   | { sent: true; messageId: string }
-  | { sent: false; reason: 'NOT_CONFIGURED' | 'SEND_FAILED'; error?: string };
+  | { sent: false; reason: 'NOT_CONFIGURED' | 'SEND_FAILED' | 'QUOTA_EXCEEDED'; error?: string };
 
 export interface MailOptions {
   to: string;
@@ -63,10 +63,23 @@ const readSmtpConfig = (): SmtpConfig | null => {
   };
 };
 
+/** True when a sender/transport is configured (credentials are never exposed). */
+export const isMailConfigured = (): boolean => readSmtpConfig() !== null;
+
+const isQuotaError = (error: any): boolean => {
+  const code = Number(error?.responseCode || error?.statusCode || 0);
+  const text = `${error?.message || ''} ${error?.response || ''}`.toLowerCase();
+  return (
+    code === 429 ||
+    /quota|daily.*limit|limit.*exceeded|too many|rate limit|maximum.*messages?/i.test(text)
+  );
+};
+
 /**
  * Send one mail. Never throws: a transport error is returned as
- * `{ sent: false, reason: 'SEND_FAILED' }` so the caller can record delivery
- * state and still keep the admin's decision.
+ * `{ sent: false, reason: 'SEND_FAILED' | 'QUOTA_EXCEEDED' }` so the caller can
+ * report delivery truthfully. Auth flows treat quota exhaustion as an explicit
+ * failure and allow retry after the free quota resets (never a paid fallback).
  */
 export const sendMail = async (options: MailOptions): Promise<MailResult> => {
   const config = readSmtpConfig();
@@ -100,7 +113,11 @@ export const sendMail = async (options: MailOptions): Promise<MailResult> => {
     return { sent: true, messageId: info.messageId };
   } catch (error: any) {
     logger.error(`[email] send failed: "${options.subject}" -> ${options.to}`, error);
-    return { sent: false, reason: 'SEND_FAILED', error: error?.message || String(error) };
+    return {
+      sent: false,
+      reason: isQuotaError(error) ? 'QUOTA_EXCEEDED' : 'SEND_FAILED',
+      error: error?.message || String(error),
+    };
   }
 };
 

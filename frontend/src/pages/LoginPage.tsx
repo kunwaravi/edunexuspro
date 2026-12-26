@@ -4,11 +4,12 @@ import BackButton from '../components/atoms/BackButton';
 import api from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useUI } from '../context/UIContext';
-import { Mail, Lock, User, GraduationCap, UserPlus, ArrowRight, ShieldCheck, Eye, EyeOff } from 'lucide-react';
+import { Mail, MailCheck, RefreshCw, Lock, User, GraduationCap, UserPlus, ArrowRight, ShieldCheck, Eye, EyeOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Button from '../components/atoms/Button';
 import Input from '../components/atoms/Input';
 import Card from '../components/atoms/Card';
+import { EMAIL_FORMAT_ERROR, isValidEmail, normalizeEmail } from '../utils/emailValidation';
 
 interface LoginPageProps {
   mode?: 'login' | 'register';
@@ -37,6 +38,15 @@ const LoginPage: React.FC<LoginPageProps> = ({ mode = 'login' }) => {
   const [isSuccess, setIsSuccess] = useState(false);
   const [shakeTrigger, setShakeTrigger] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
+  const [emailError, setEmailError] = useState('');
+  const [pendingVerification, setPendingVerification] = useState<{
+    email: string;
+    emailSent: boolean | null;
+    message: string;
+  } | null>(null);
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendNotice, setResendNotice] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
+  const [resendCooldown, setResendCooldown] = useState(0);
 
   const { login } = useAuth();
   const { addToast } = useUI();
@@ -60,10 +70,47 @@ const LoginPage: React.FC<LoginPageProps> = ({ mode = 'login' }) => {
       password: '',
       referredBy: searchParams.get('ref') || ''
     });
+    setEmailError('');
+    setPendingVerification(null);
+    setResendNotice(null);
+    setResendCooldown(0);
   }, [mode, searchParams]);
 
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCooldown((seconds) => Math.max(0, seconds - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendCooldown]);
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.name === 'email') setEmailError('');
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
+  };
+
+  const handleEmailBlur = () => {
+    if (!formData.email.trim()) return;
+    setEmailError(isValidEmail(formData.email) ? '' : EMAIL_FORMAT_ERROR);
+  };
+
+  const handleResendVerification = async () => {
+    if (!pendingVerification || resendLoading || resendCooldown > 0) return;
+    setResendLoading(true);
+    setResendNotice(null);
+    try {
+      const res = await api.post('/auth/resend-verification', { email: pendingVerification.email });
+      const message = res.data?.message || 'If this email belongs to an unverified account, a new verification link has been sent.';
+      setResendNotice({ type: 'success', text: message });
+      if (res.data?.sent) setResendCooldown(60);
+      addToast(message, res.data?.sent ? 'success' : 'info');
+    } catch (err: any) {
+      const message = err.response?.data?.message || 'We could not send the verification email right now. Please try again shortly.';
+      setResendNotice({ type: 'error', text: message });
+      addToast(message, 'error');
+    } finally {
+      setResendLoading(false);
+    }
   };
 
   const passChecks = {
@@ -76,9 +123,15 @@ const LoginPage: React.FC<LoginPageProps> = ({ mode = 'login' }) => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(false);
 
-    const emailNormalized = formData.email ? formData.email.toLowerCase().trim() : '';
+    const emailNormalized = normalizeEmail(formData.email);
+    if (!isValidEmail(emailNormalized)) {
+      setEmailError(EMAIL_FORMAT_ERROR);
+      setShakeTrigger(prev => prev + 1);
+      addToast(EMAIL_FORMAT_ERROR, 'error');
+      return;
+    }
+    setEmailError('');
 
     if (!isLogin) {
       const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
@@ -95,25 +148,61 @@ const LoginPage: React.FC<LoginPageProps> = ({ mode = 'login' }) => {
       const endpoint = isLogin ? '/auth/login' : '/auth/register';
       const payload = isLogin
         ? { email: emailNormalized, password: formData.password }
-        : { ...formData, email: emailNormalized };
+        : {
+            ...formData,
+            name: formData.name.trim(),
+            fatherName: formData.fatherName.trim(),
+            collegeName: formData.collegeName.trim(),
+            branchName: formData.branchName.trim(),
+            email: emailNormalized,
+          };
 
       const response = await api.post(endpoint, payload);
+
+      if (!isLogin) {
+        // Registration creates a pending, unverified account — no JWT is
+        // issued until the student clicks the emailed verification link.
+        const emailSent = response.data?.emailSent !== false;
+        setPendingVerification({
+          email: response.data?.email || emailNormalized,
+          emailSent,
+          message:
+            response.data?.message ||
+            (emailSent
+              ? 'Account created. We sent a verification link to your email. Please check your inbox and click the link to activate your account.'
+              : 'Your account was created, but we could not send the verification email right now. Please use the resend option to try again.'),
+        });
+        setIsLoading(false);
+        addToast(
+          emailSent
+            ? 'Verification email sent. Please check your inbox.'
+            : 'Account created, but the verification email could not be sent. Please resend.',
+          emailSent ? 'success' : 'warning'
+        );
+        return;
+      }
 
       setIsSuccess(true);
 
       setTimeout(() => {
         login(response.data.token, response.data.user);
-        addToast(
-          isLogin
-            ? `Welcome back, ${response.data.user.name}!`
-            : 'Account created successfully! Welcome to EduNexus Pro.',
-          'success'
-        );
+        addToast(`Welcome back, ${response.data.user.name}!`, 'success');
         navigate('/dashboard');
       }, 900);
 
     } catch (err: any) {
       setShakeTrigger(prev => prev + 1);
+      if (isLogin && err.response?.data?.code === 'EMAIL_NOT_VERIFIED') {
+        setPendingVerification({
+          email: emailNormalized,
+          emailSent: null,
+          message:
+            err.response?.data?.message ||
+            'Please verify your email address before signing in. Check your inbox for the verification link or request a new one.',
+        });
+        setIsLoading(false);
+        return;
+      }
       const msg = err.response?.data?.message || 'Authentication failed. Please check your inputs.';
       addToast(msg, 'error');
       setIsLoading(false);
@@ -184,6 +273,60 @@ const LoginPage: React.FC<LoginPageProps> = ({ mode = 'login' }) => {
             )}
           </AnimatePresence>
 
+          {pendingVerification ? (
+            <div className="relative z-10 text-center space-y-5 py-2" data-testid="verification-pending">
+              <div className="w-16 h-16 rounded-full bg-nx-primary/10 border border-nx-border flex items-center justify-center mx-auto text-nx-primary">
+                <MailCheck size={30} />
+              </div>
+              <div className="space-y-2">
+                <h2 className="text-lg font-bold text-nx-text">Verify your email</h2>
+                <p className="text-sm text-nx-text-muted leading-relaxed">{pendingVerification.message}</p>
+              </div>
+              <div className="rounded-nx-card border border-nx-border bg-nx-raised px-4 py-3 text-left">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-nx-text-subtle">Verification email</p>
+                <p className="mt-0.5 text-sm font-semibold text-nx-text break-all">{pendingVerification.email}</p>
+                {pendingVerification.emailSent === false && (
+                  <p className="mt-1.5 text-[12px] font-semibold text-nx-danger">Email not sent yet — use Resend below.</p>
+                )}
+              </div>
+              {resendNotice && (
+                <div
+                  role={resendNotice.type === 'error' ? 'alert' : 'status'}
+                  className={`rounded-nx-card border px-4 py-3 text-sm text-left ${
+                    resendNotice.type === 'error'
+                      ? 'border-nx-danger/40 bg-nx-danger/10 text-nx-danger'
+                      : 'border-nx-success/40 bg-nx-success/10 text-nx-success'
+                  }`}
+                >
+                  {resendNotice.text}
+                </div>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full h-12"
+                isLoading={resendLoading}
+                disabled={resendCooldown > 0}
+                onClick={handleResendVerification}
+                leftIcon={<RefreshCw size={15} />}
+              >
+                {resendCooldown > 0 ? `Resend available in ${resendCooldown}s` : 'Resend verification email'}
+              </Button>
+              <Button
+                type="button"
+                variant="accent"
+                className="w-full h-12"
+                onClick={() => {
+                  setPendingVerification(null);
+                  setResendNotice(null);
+                  setEmailError('');
+                  navigate('/login');
+                }}
+              >
+                Back to sign in
+              </Button>
+            </div>
+          ) : (
           <form className="space-y-4 relative z-10" onSubmit={handleSubmit}>
             {/* Registration-only fields */}
             <AnimatePresence initial={false}>
@@ -239,11 +382,14 @@ const LoginPage: React.FC<LoginPageProps> = ({ mode = 'login' }) => {
               label="Email address"
               id="email-address"
               name="email"
-              type="email"
+              type="text"
+              inputMode="email"
               autoComplete="email"
               required
               value={formData.email}
               onChange={handleChange}
+              onBlur={handleEmailBlur}
+              error={emailError}
               placeholder="name@example.com"
               icon={<Mail size={16} />}
             />
@@ -340,23 +486,26 @@ const LoginPage: React.FC<LoginPageProps> = ({ mode = 'login' }) => {
               {isLogin ? 'Sign in' : 'Create free account'}
             </Button>
           </form>
+          )}
 
-          <div className="mt-6 pt-5 border-t border-nx-border text-center relative z-10">
-            <p className="text-nx-text-muted text-sm">
-              {isLogin ? 'New to EduNexus?' : 'Already have an account?'}{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  const ref = searchParams.get('ref');
-                  const query = ref ? `?ref=${ref}` : '';
-                  navigate(isLogin ? `/register${query}` : `/login${query}`);
-                }}
-                className="text-nx-signal hover:text-nx-primary font-semibold ml-1 transition-colors underline underline-offset-4"
-              >
-                {isLogin ? 'Create a free account' : 'Sign in'}
-              </button>
-            </p>
-          </div>
+          {!pendingVerification && (
+            <div className="mt-6 pt-5 border-t border-nx-border text-center relative z-10">
+              <p className="text-nx-text-muted text-sm">
+                {isLogin ? 'New to EduNexus?' : 'Already have an account?'}{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ref = searchParams.get('ref');
+                    const query = ref ? `?ref=${ref}` : '';
+                    navigate(isLogin ? `/register${query}` : `/login${query}`);
+                  }}
+                  className="text-nx-signal hover:text-nx-primary font-semibold ml-1 transition-colors underline underline-offset-4"
+                >
+                  {isLogin ? 'Create a free account' : 'Sign in'}
+                </button>
+              </p>
+            </div>
+          )}
         </Card>
 
         <p className="mt-5 text-center text-xs text-nx-text-subtle flex items-center justify-center gap-1.5">

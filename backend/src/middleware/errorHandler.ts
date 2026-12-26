@@ -4,11 +4,13 @@ import { Prisma } from '@prisma/client';
 export class AppError extends Error {
   statusCode: number;
   isOperational: boolean;
+  code?: string;
 
-  constructor(message: string, statusCode: number) {
+  constructor(message: string, statusCode: number, code?: string) {
     super(message);
     this.statusCode = statusCode;
     this.isOperational = true;
+    this.code = code;
 
     Error.captureStackTrace(this, this.constructor);
   }
@@ -47,6 +49,7 @@ export const errorHandler = (
     status: 'error',
     statusCode,
     message,
+    ...(err.code ? { code: err.code } : {}),
     ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
   });
 };

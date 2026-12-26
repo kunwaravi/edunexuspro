@@ -5,6 +5,10 @@ import prisma from '../lib/prisma';
 import { AppError } from '../middleware/errorHandler';
 import { validateAdminDeletion, validateAdminRoleChange } from '../lib/adminAccountRules';
 import { getRequiredEnv } from '../lib/env';
+import { sendMail, isMailConfigured, type MailOptions, type MailResult } from './emailService';
+import { buildPasswordResetEmail, buildVerificationEmail } from './authEmailTemplates';
+import { EMAIL_FORMAT_ERROR, isValidEmail, normalizeEmail } from '../lib/emailRules';
+import { EMAIL_NOT_VERIFIED_CODE, isVerificationRequired } from '../lib/authRules';
 
 // SECURITY (#65): fail-fast — no hardcoded fallback secret.
 const JWT_SECRET = getRequiredEnv('JWT_SECRET');
@@ -15,17 +19,80 @@ const generateReferralCode = (name: string) => {
   return `REF-${cleanName}-${randomSuffix}`;
 };
 
-// --- Password-reset token hardening (M-001) -------------------------------
-// The raw reset token is short-lived, single-use and never persisted. Only a
-// SHA-256 digest is stored (in the existing `resetToken` column) so a database
-// leak never yields a usable token. The raw value is generated solely to be
-// delivered to the user through a channel outside this function.
-const RESET_TOKEN_EXPIRY_MS = 60 * 60 * 1000; // 1 hour (existing expiry window)
+// --- Token hardening ---------------------------------------------------------
+// Verification and password-reset tokens are random, short-lived, single-use
+// and never persisted in plaintext. Only a SHA-256 digest is stored in the
+// existing verificationToken / resetToken columns; the raw token is delivered
+// only through the emailed link. A database leak never yields a usable token.
+export const VERIFICATION_TOKEN_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24 hours
+export const VERIFICATION_RESEND_COOLDOWN_MS = 60 * 1000; // 60 seconds
+const RESET_TOKEN_EXPIRY_MS = 60 * 60 * 1000; // 1 hour
 
-const generateResetToken = (): string => crypto.randomBytes(32).toString('hex');
+const PUBLIC_SITE_URL_DEFAULT = 'https://edunexus.kibm.in';
 
-const hashResetToken = (token: string): string =>
+export interface AuthDeps {
+  db?: any;
+  mailer?: (options: MailOptions) => Promise<MailResult>;
+  now?: () => number;
+  publicSiteUrl?: string;
+}
+
+const getDb = (deps: AuthDeps = {}) => deps.db || prisma;
+const getMailer = (deps: AuthDeps = {}) => deps.mailer || sendMail;
+const getNow = (deps: AuthDeps = {}) => (deps.now || Date.now)();
+const getSiteUrl = (deps: AuthDeps = {}) =>
+  (deps.publicSiteUrl || process.env.PUBLIC_SITE_URL || PUBLIC_SITE_URL_DEFAULT).replace(/\/+$/, '');
+const isMailerAvailable = (deps: AuthDeps = {}) => Boolean(deps.mailer) || isMailConfigured();
+
+const generateSecureToken = (): string => crypto.randomBytes(32).toString('hex');
+const hashToken = (token: string): string =>
   crypto.createHash('sha256').update(token).digest('hex');
+
+const findUserByEmail = async (db: any, email: string, include?: any) => {
+  const normalized = normalizeEmail(email);
+  return db.user.findFirst({
+    where: { email: { equals: normalized, mode: 'insensitive' } },
+    ...(include ? { include } : {}),
+  });
+};
+
+const findUserByToken = async (db: any, field: 'verificationToken' | 'resetToken', tokenHash: string) =>
+  db.user.findFirst({ where: { [field]: tokenHash } });
+
+const mailDeliveryError = (reason: MailResult extends { sent: false; reason: infer R } ? R : string, context: 'verification' | 'reset') => {
+  if (reason === 'NOT_CONFIGURED') {
+    return {
+      message: 'Email delivery is currently unavailable. Please try again later.',
+      statusCode: 503,
+      code: 'EMAIL_NOT_CONFIGURED',
+    };
+  }
+  if (reason === 'QUOTA_EXCEEDED') {
+    return {
+      message: 'Email service limit reached. Please try again later after the quota resets.',
+      statusCode: 503,
+      code: 'EMAIL_QUOTA_EXCEEDED',
+    };
+  }
+  return {
+    message: context === 'verification'
+      ? 'We could not send the verification email right now. Please try again shortly.'
+      : 'We could not send the password reset email right now. Please try again shortly.',
+    statusCode: 502,
+    code: 'EMAIL_SEND_FAILED',
+  };
+};
+
+const sendAuthEmail = async (
+  mailer: (options: MailOptions) => Promise<MailResult>,
+  options: MailOptions
+): Promise<MailResult> => {
+  try {
+    return await mailer(options);
+  } catch (error: any) {
+    return { sent: false, reason: 'SEND_FAILED', error: error?.message || String(error) };
+  }
+};
 
 export const getReferralStats = async (referralCode: string | null) => {
   if (!referralCode) {
@@ -63,19 +130,28 @@ export const getReferralStats = async (referralCode: string | null) => {
   };
 };
 
-export const registerUser = async (userData: any) => {
-  const { email, password, name, fatherName, collegeName, branchName, referredBy } = userData;
-  
-  const existingUser = await prisma.user.findUnique({ where: { email } });
+export const registerUser = async (userData: any, deps: AuthDeps = {}) => {
+  const { password, name, fatherName, collegeName, branchName, referredBy } = userData;
+  const db = getDb(deps);
+  const mailer = getMailer(deps);
+  const nowMs = getNow(deps);
+  const siteUrl = getSiteUrl(deps);
+
+  const email = normalizeEmail(userData.email);
+  if (!isValidEmail(email)) {
+    throw new AppError(EMAIL_FORMAT_ERROR, 400, 'INVALID_EMAIL');
+  }
+
+  const existingUser = await findUserByEmail(db, email);
   if (existingUser) {
-    throw new AppError('User already exists', 400);
+    throw new AppError('An account with this email already exists. Please sign in or use a different email.', 400, 'EMAIL_ALREADY_EXISTS');
   }
 
   // Validate referredBy if provided
   let validReferredBy: string | null = null;
   if (referredBy) {
-    const normalizedReferredBy = referredBy.trim().toUpperCase();
-    const referrer = await prisma.user.findUnique({
+    const normalizedReferredBy = String(referredBy).trim().toUpperCase();
+    const referrer = await db.user.findUnique({
       where: { referralCode: normalizedReferredBy }
     });
     if (referrer) {
@@ -87,8 +163,11 @@ export const registerUser = async (userData: any) => {
 
   const referralCode = generateReferralCode(name);
   const hashedPassword = await bcrypt.hash(password, 10);
-  
-  const user = await prisma.user.create({
+  const verificationToken = generateSecureToken();
+  const verificationTokenHash = hashToken(verificationToken);
+  const verificationTokenExpires = new Date(nowMs + VERIFICATION_TOKEN_EXPIRY_MS);
+
+  const user = await db.user.create({
     data: {
       email,
       password: hashedPassword,
@@ -97,66 +176,228 @@ export const registerUser = async (userData: any) => {
       collegeName,
       branchName,
       referralCode,
-      referredBy: validReferredBy
+      referredBy: validReferredBy,
+      isVerified: false,
+      verificationToken: verificationTokenHash,
+      verificationTokenExpires,
+      verificationSentAt: new Date(nowMs),
     },
-    include: {
-      progresses: true,
-      results: true
-    }
   });
 
-  const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: '1d' });
-  
-  const stats = await getReferralStats(user.referralCode);
-  
-  // Omit password from return
-  const { password: _, ...userWithoutPassword } = user;
-  return { token, user: { ...userWithoutPassword, ...stats } };
-};
+  const verificationUrl = `${siteUrl}/verify?token=${encodeURIComponent(verificationToken)}`;
+  const mail = buildVerificationEmail({
+    name: user.name || name,
+    verificationUrl,
+    siteUrl,
+    expiryHours: Math.round(VERIFICATION_TOKEN_EXPIRY_MS / (60 * 60 * 1000)),
+  });
+  const mailResult = await sendAuthEmail(mailer, { to: email, ...mail });
 
-// #86 + M-001: forgot-password flow. Anti-enumeration: the response is
-// identical whether or not the account exists, and no reset credential is ever
-// exposed in the HTTP response. Only a SHA-256 hash of the token is persisted.
-// NOTE: there is no mailer in this deployment — the raw token must be delivered
-// to the user's inbox by a real email send (follow-up task; M-001 report).
-export const forgotPassword = async (email: string) => {
-  const user = await prisma.user.findUnique({ where: { email } });
-
-  // Token work is performed on both paths so the response timing does not
-  // reveal whether the account exists (rate-limit 5/min also applies).
-  const resetToken = generateResetToken();
-  const resetTokenHash = hashResetToken(resetToken);
-  const resetTokenExpires = new Date(Date.now() + RESET_TOKEN_EXPIRY_MS);
-
-  if (user) {
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { resetToken: resetTokenHash, resetTokenExpires }
-    });
-    // TODO(M-001 follow-up): deliver `resetToken` to `email` via a real email
-    // send. Never log it, never return it in an API response.
+  if (mailResult.sent) {
+    return {
+      requiresVerification: true,
+      emailSent: true,
+      email,
+      message: 'Account created. We sent a verification link to your email. Please check your inbox and click the link to activate your account.',
+      user: { id: user.id, email: user.email, name: user.name, isVerified: false },
+    };
   }
 
-  return { sent: true };
+  const failure = mailDeliveryError(mailResult.reason, 'verification');
+  return {
+    requiresVerification: true,
+    emailSent: false,
+    email,
+    message: `Your account was created, but ${failure.message.charAt(0).toLowerCase()}${failure.message.slice(1)} Please use the resend option to try again.`,
+    mailFailureCode: failure.code,
+    user: { id: user.id, email: user.email, name: user.name, isVerified: false },
+  };
 };
 
-export const resetPassword = async (token: string, newPassword: string) => {
+/**
+ * Verify an email-verification link token (single-use, expiry-checked).
+ * The emailed raw token is never stored; lookup uses its SHA-256 digest.
+ */
+export const verifyEmailToken = async (token: string, deps: AuthDeps = {}) => {
+  const db = getDb(deps);
+  const nowMs = getNow(deps);
+  const cleanToken = String(token || '').trim();
+  if (!cleanToken) {
+    throw new AppError('Verification link is missing a token.', 400, 'VERIFICATION_TOKEN_MISSING');
+  }
+
+  const user = await findUserByToken(db, 'verificationToken', hashToken(cleanToken));
+  if (!user) {
+    throw new AppError('This verification link is invalid or has already been used.', 400, 'VERIFICATION_INVALID');
+  }
+  if (!user.verificationTokenExpires || new Date(user.verificationTokenExpires).getTime() < nowMs) {
+    throw new AppError('This verification link has expired. Please request a new verification email.', 400, 'VERIFICATION_EXPIRED');
+  }
+
+  await db.user.update({
+    where: { id: user.id },
+    data: {
+      isVerified: true,
+      verificationToken: null,
+      verificationTokenExpires: null,
+      verificationSentAt: null,
+    },
+  });
+
+  return {
+    success: true,
+    message: 'Your email address has been verified. You can now sign in.',
+    email: user.email,
+  };
+};
+
+/**
+ * Re-send a verification email for an unverified account (60s cooldown).
+ * Unknown or already-verified emails get an accepted generic response without
+ * sending anything (no account enumeration). Provider failures are reported.
+ */
+export const resendVerificationEmail = async (emailInput: string, deps: AuthDeps = {}) => {
+  const db = getDb(deps);
+  const mailer = getMailer(deps);
+  const nowMs = getNow(deps);
+  const siteUrl = getSiteUrl(deps);
+  const email = normalizeEmail(emailInput);
+  if (!isValidEmail(email)) {
+    throw new AppError(EMAIL_FORMAT_ERROR, 400, 'INVALID_EMAIL');
+  }
+  if (!isMailerAvailable(deps)) {
+    throw new AppError('Email delivery is currently unavailable. Please try again later.', 503, 'EMAIL_NOT_CONFIGURED');
+  }
+
+  const user = await findUserByEmail(db, email);
+  if (!user || user.isVerified || String(user.role || '').toUpperCase() === 'ADMIN') {
+    return {
+      accepted: true,
+      sent: false,
+      message: 'If this email belongs to an unverified account, a new verification link has been sent.',
+    };
+  }
+
+  const lastSent = user.verificationSentAt ? new Date(user.verificationSentAt).getTime() : 0;
+  if (lastSent && nowMs - lastSent < VERIFICATION_RESEND_COOLDOWN_MS) {
+    const retryAfterSeconds = Math.ceil((VERIFICATION_RESEND_COOLDOWN_MS - (nowMs - lastSent)) / 1000);
+    throw new AppError(
+      `Please wait ${retryAfterSeconds} seconds before requesting another verification email.`,
+      429,
+      'VERIFICATION_COOLDOWN'
+    );
+  }
+
+  const verificationToken = generateSecureToken();
+  await db.user.update({
+    where: { id: user.id },
+    data: {
+      verificationToken: hashToken(verificationToken),
+      verificationTokenExpires: new Date(nowMs + VERIFICATION_TOKEN_EXPIRY_MS),
+      verificationSentAt: new Date(nowMs),
+    },
+  });
+
+  const verificationUrl = `${siteUrl}/verify?token=${encodeURIComponent(verificationToken)}`;
+  const mail = buildVerificationEmail({
+    name: user.name || 'Learner',
+    verificationUrl,
+    siteUrl,
+    expiryHours: Math.round(VERIFICATION_TOKEN_EXPIRY_MS / (60 * 60 * 1000)),
+  });
+  const mailResult = await sendAuthEmail(mailer, { to: user.email || email, ...mail });
+  if (!mailResult.sent) {
+    const failure = mailDeliveryError(mailResult.reason, 'verification');
+    throw new AppError(failure.message, failure.statusCode, failure.code);
+  }
+
+  return {
+    accepted: true,
+    sent: true,
+    message: 'A new verification link has been sent to your email. Please check your inbox.',
+  };
+};
+
+// #86 + M-001: forgot-password flow. The reset token is emailed as a secure
+// link. Unknown emails receive the same accepted response (anti-enumeration);
+// existing accounts get an honest error if the email provider rejects/fails.
+export type ForgotPasswordResult =
+  | { status: 'sent' }
+  | { status: 'accepted' }
+  | { status: 'failed' | 'not_configured' | 'quota_exceeded'; message: string; statusCode: number; code: string };
+
+export const forgotPassword = async (emailInput: string, deps: AuthDeps = {}): Promise<ForgotPasswordResult> => {
+  const db = getDb(deps);
+  const mailer = getMailer(deps);
+  const nowMs = getNow(deps);
+  const siteUrl = getSiteUrl(deps);
+  const email = normalizeEmail(emailInput);
+  if (!isValidEmail(email)) {
+    throw new AppError(EMAIL_FORMAT_ERROR, 400, 'INVALID_EMAIL');
+  }
+  if (!isMailerAvailable(deps)) {
+    throw new AppError('Email delivery is currently unavailable. Please try again later.', 503, 'EMAIL_NOT_CONFIGURED');
+  }
+
+  const user = await findUserByEmail(db, email);
+
+  // Token work is performed on both paths so the response timing does not
+  // reveal whether the account exists (rate-limit also applies).
+  const resetToken = generateSecureToken();
+  const resetTokenHash = hashToken(resetToken);
+  const resetTokenExpires = new Date(nowMs + RESET_TOKEN_EXPIRY_MS);
+
+  if (!user) {
+    return { status: 'accepted' };
+  }
+
+  await db.user.update({
+    where: { id: user.id },
+    data: { resetToken: resetTokenHash, resetTokenExpires },
+  });
+
+  const resetUrl = `${siteUrl}/reset-password?token=${encodeURIComponent(resetToken)}`;
+  const mail = buildPasswordResetEmail({
+    name: user.name || 'Learner',
+    resetUrl,
+    siteUrl,
+    expiryMinutes: Math.round(RESET_TOKEN_EXPIRY_MS / (60 * 1000)),
+  });
+  const mailResult = await sendAuthEmail(mailer, { to: user.email || email, ...mail });
+
+  if (mailResult.sent) return { status: 'sent' };
+
+  const failure = mailDeliveryError(mailResult.reason, 'reset');
+  const status = mailResult.reason === 'NOT_CONFIGURED'
+    ? 'not_configured'
+    : mailResult.reason === 'QUOTA_EXCEEDED'
+      ? 'quota_exceeded'
+      : 'failed';
+  return {
+    status,
+    message: failure.message,
+    statusCode: failure.statusCode,
+    code: failure.code,
+  };
+};
+
+export const resetPassword = async (token: string, newPassword: string, deps: AuthDeps = {}) => {
+  const db = getDb(deps);
+  const nowMs = getNow(deps);
   if (!token) throw new AppError('Reset token is required', 400);
 
   // Look up by the same digest used at issuance; the plaintext token itself is
   // never stored or queried.
-  const user = await prisma.user.findFirst({
-    where: { resetToken: hashResetToken(token) }
-  });
+  const user = await findUserByToken(db, 'resetToken', hashToken(token));
 
-  if (!user || !user.resetTokenExpires || user.resetTokenExpires < new Date()) {
+  if (!user || !user.resetTokenExpires || new Date(user.resetTokenExpires).getTime() < nowMs) {
     throw new AppError('This reset link is invalid or has expired. Please request a new one.', 400);
   }
 
   const hashedPassword = await bcrypt.hash(newPassword, 10);
 
   // Single-use: clearing the stored hash makes the same token unusable again.
-  await prisma.user.update({
+  await db.user.update({
     where: { id: user.id },
     data: {
       password: hashedPassword,
@@ -173,15 +414,17 @@ export const resetPassword = async (token: string, newPassword: string) => {
 // response time reveals whether an email is registered (user enumeration).
 const ABSENT_USER_HASH = '$2b$10$gdh207ewUBP7et3MKymIUedHIGnUcgEJ.w1S1sY.SekRblN/aDNJG';
 
-export const loginUser = async (credentials: any) => {
-  const { email, password } = credentials;
+export const loginUser = async (credentials: any, deps: AuthDeps = {}) => {
+  const { password } = credentials;
+  const db = getDb(deps);
+  const email = normalizeEmail(credentials.email);
+  if (!isValidEmail(email)) {
+    throw new AppError(EMAIL_FORMAT_ERROR, 400, 'INVALID_EMAIL');
+  }
 
-  const user = await prisma.user.findUnique({
-    where: { email },
-    include: {
-      progresses: true,
-      results: true
-    }
+  const user = await findUserByEmail(db, email, {
+    progresses: true,
+    results: true,
   });
 
   if (!user) {
@@ -194,16 +437,35 @@ export const loginUser = async (credentials: any) => {
     throw new AppError('Invalid credentials', 400);
   }
 
+  // Newly registered students must verify their email first. The single ADMIN
+  // account is exempt by role (its isVerified flag is left untouched), and
+  // existing accounts are grandfathered by migration.
+  if (isVerificationRequired(user)) {
+    throw new AppError(
+      'Please verify your email address before signing in. Check your inbox for the verification link or request a new one.',
+      403,
+      EMAIL_NOT_VERIFIED_CODE
+    );
+  }
+
   // P7-003: do NOT regenerate referralCode on login / auth refresh. Reset
   // students intentionally have referralCode = NULL; auth reads must never
   // mutate user rows (getReferralStats handles null safely).
 
   const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: '1d' });
-  
+
   const stats = await getReferralStats(user.referralCode);
 
-  // Omit password from return
-  const { password: _, ...userWithoutPassword } = user;
+  // Omit password and auth-token columns from return
+  const {
+    password: _,
+    verificationToken: _verificationToken,
+    verificationTokenExpires: _verificationTokenExpires,
+    verificationSentAt: _verificationSentAt,
+    resetToken: _resetToken,
+    resetTokenExpires: _resetTokenExpires,
+    ...userWithoutPassword
+  } = user;
   return { token, user: { ...userWithoutPassword, ...stats } };
 };
 
@@ -230,7 +492,15 @@ export const getUserById = async (userId: number) => {
   // returned by GET /auth/me and attached to req.user on every authenticated
   // request, so leaking them hands the caller its own reset/verification
   // credentials (and their expiry) for no product reason.
-  const { password: _, resetToken: _resetToken, resetTokenExpires: _resetTokenExpires, verificationToken: _verificationToken, ...userWithoutPassword } = user;
+  const {
+    password: _,
+    resetToken: _resetToken,
+    resetTokenExpires: _resetTokenExpires,
+    verificationToken: _verificationToken,
+    verificationTokenExpires: _verificationTokenExpires,
+    verificationSentAt: _verificationSentAt,
+    ...userWithoutPassword
+  } = user;
   return { ...userWithoutPassword, ...stats };
 };
 

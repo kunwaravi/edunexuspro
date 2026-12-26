@@ -8,26 +8,34 @@ import { motion } from 'framer-motion';
 import Button from '../components/atoms/Button';
 import Input from '../components/atoms/Input';
 import Card from '../components/atoms/Card';
+import { EMAIL_FORMAT_ERROR, isValidEmail, normalizeEmail } from '../utils/emailValidation';
 
 const ForgotPasswordPage = () => {
   const [email, setEmail] = useState('');
+  const [emailError, setEmailError] = useState('');
   const [success, setSuccess] = useState(false);
-  const [resetUrl, setResetUrl] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const { addToast } = useUI();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const normalized = normalizeEmail(email);
+    if (!isValidEmail(normalized)) {
+      setEmailError(EMAIL_FORMAT_ERROR);
+      addToast(EMAIL_FORMAT_ERROR, 'error');
+      return;
+    }
+    setEmailError('');
     setIsLoading(true);
     try {
-      const res = await api.post('/auth/forgot-password', { email });
-      // Dev deployment has no mailer — the backend returns the reset link in
-      // the body so the flow works end-to-end. Production emails it instead.
-      if (res.data?.resetUrl) setResetUrl(res.data.resetUrl);
+      const res = await api.post('/auth/forgot-password', { email: normalized });
+      if (res.data?.success !== true) {
+        throw new Error(res.data?.message || 'Error requesting reset. Please try again.');
+      }
       setSuccess(true);
-      addToast('Reset link sent to your email.', 'success');
+      addToast(res.data?.message || 'If an account exists for that email, a password reset link has been sent.', 'success');
     } catch (err: any) {
-      const msg = err.response?.data?.message || 'Error requesting reset. Please try again.';
+      const msg = err.response?.data?.message || err.message || 'We could not send the reset email right now. Please try again shortly.';
       addToast(msg, 'error');
     } finally {
       setIsLoading(false);
@@ -75,24 +83,8 @@ const ForgotPasswordPage = () => {
               <div className="space-y-2">
                 <h2 className="text-nx-text font-bold tracking-tight text-sm">Check Your Inbox</h2>
                 <p className="text-xs text-nx-text-muted leading-relaxed">
-                  We've sent a cryptographic reset link to your registered email.
+                  If an account exists for that email, we've sent a secure password reset link. Please check your inbox and spam folder.
                 </p>
-                {resetUrl && (
-                  <div className="mt-4 p-3 rounded-xl bg-nx-raised border border-nx-success/30">
-                    <p className="text-[12px] font-bold text-nx-success mb-1">
-                      Dev Mode — Reset Link
-                    </p>
-                    <a
-                      href={resetUrl}
-                      className="text-xs text-nx-success underline break-all hover:text-nx-primary"
-                    >
-                      {resetUrl}
-                    </a>
-                    <p className="text-[12px] text-nx-text0 mt-1.5 leading-relaxed">
-                      Production sends this link by email instead.
-                    </p>
-                  </div>
-                )}
               </div>
               <Link to="/login" className="block pt-4">
                 <Button variant="outline" className="w-full text-[13px]">
@@ -106,10 +98,19 @@ const ForgotPasswordPage = () => {
                 label="Registered Email"
                 id="email-address"
                 name="email"
-                type="email"
+                type="text"
+                inputMode="email"
+                autoComplete="email"
                 required
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setEmailError('');
+                }}
+                onBlur={() => {
+                  if (email.trim()) setEmailError(isValidEmail(email) ? '' : EMAIL_FORMAT_ERROR);
+                }}
+                error={emailError}
                 placeholder="name@example.com"
                 icon={<Mail size={16} />}
               />

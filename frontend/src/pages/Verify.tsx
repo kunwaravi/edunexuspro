@@ -11,6 +11,7 @@ const Verify = () => {
   const token = query.get('token') || '';
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const emailVerifyStartedRef = useRef(false);
 
   const [credentialId, setCredentialId] = useState(initialId);
   const [loading, setLoading] = useState(false);
@@ -36,7 +37,8 @@ const Verify = () => {
   // exchange for the token in the URL, so it must not re-run when the handler
   // identity changes on an unrelated re-render.
   useEffect(() => {
-    if (token) {
+    if (token && !emailVerifyStartedRef.current) {
+      emailVerifyStartedRef.current = true;
       handleEmailVerification(token);
     }
   }, [token]);
@@ -132,7 +134,7 @@ const Verify = () => {
                   </p>
                 </div>
                 <button type="button"
-                  onClick={() => navigate('/')}
+                  onClick={() => navigate('/login')}
                   className="w-full py-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-bold text-xs uppercase tracking-widest rounded-xl transition shadow active:scale-[0.98]"
                 >
                   Proceed to Login
@@ -156,10 +158,10 @@ const Verify = () => {
                   </p>
                 </div>
                 <button type="button"
-                  onClick={() => navigate('/')}
+                  onClick={() => navigate('/login')}
                   className="w-full py-3 bg-nx-raised hover:bg-nx-raised text-nx-text font-bold text-xs uppercase tracking-widest rounded-xl transition border border-nx-border active:scale-[0.98]"
                 >
-                  Back to Registration
+                  Back to Sign In
                 </button>
               </motion.div>
             )}

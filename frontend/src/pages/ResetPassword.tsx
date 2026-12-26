@@ -116,11 +116,17 @@ const ResetPassword = () => {
                 </Link>
               </motion.div>
             ) : (
-              <motion.form 
+              <motion.form
                 key="form"
-                onSubmit={handleResetSubmit} 
+                onSubmit={handleResetSubmit}
                 className="space-y-6 relative z-10"
               >
+                {!token && (
+                  <div role="alert" className="rounded-nx-card border border-nx-danger/40 bg-nx-danger/10 px-4 py-3 text-xs text-nx-danger leading-relaxed">
+                    This reset link is missing or invalid. Please{' '}
+                    <Link to="/forgot-password" className="underline font-semibold">request a new reset link</Link>.
+                  </div>
+                )}
                 <div className="space-y-4">
                   <Input
                     label="New Secure Password"

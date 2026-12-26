@@ -1,7 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import * as authService from '../services/authService';
 import { authenticateToken, isAdmin } from '../middleware/auth';
-import { validate, registerSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema } from '../middleware/validation';
+import { validate, registerSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema, resendVerificationSchema } from '../middleware/validation';
 import { rateLimiter } from '../middleware/rateLimiter';
 
 const router = Router();
@@ -26,16 +26,45 @@ router.post('/login', rateLimiter(10, 60_000), validate(loginSchema), async (req
   }
 });
 
-// #86 + M-001: Forgot password — frontend POSTs /auth/forgot-password.
-// Rate-limited; always 200 with an identical body (anti-enumeration). The
-// response never contains the reset token or reset URL (M-001) — delivery of
-// the reset link happens out-of-band (email send; follow-up task).
+// GET /api/auth/verify?token=... — verify email link token (single-use/expiry).
+router.get('/verify', rateLimiter(20, 60_000), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const token = typeof req.query.token === 'string' ? req.query.token : '';
+    const result = await authService.verifyEmailToken(token);
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// POST /api/auth/resend-verification — resend verification link for an
+// unverified account (generic response for unknown/verified emails, 60s cooldown).
+router.post('/resend-verification', rateLimiter(5, 10 * 60_000), validate(resendVerificationSchema), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const result = await authService.resendVerificationEmail(req.body.email);
+    res.json({ success: true, ...result });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// #86 + M-001: Forgot password — sends a real reset link via the SMTP service.
+// Unknown emails get the same generic 200 (anti-enumeration); provider send
+// failures return an honest non-2xx error (never a fake success).
 router.post('/forgot-password', rateLimiter(5, 60_000), validate(forgotPasswordSchema), async (req: Request, res: Response, next: NextFunction) => {
   try {
-    await authService.forgotPassword(req.body.email);
+    const result = await authService.forgotPassword(req.body.email);
+    if (result.status === 'failed' || result.status === 'not_configured' || result.status === 'quota_exceeded') {
+      return res.status(result.statusCode).json({
+        status: 'error',
+        statusCode: result.statusCode,
+        message: result.message,
+        code: result.code,
+      });
+    }
     res.json({
       success: true,
-      message: 'If an account exists for that email, a reset link has been sent.'
+      message: 'If an account exists for that email, a password reset link has been sent. Please check your inbox.'
     });
   } catch (error) {
     next(error);

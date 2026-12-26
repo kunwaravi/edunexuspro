@@ -27,6 +27,8 @@ model User {
   role              String                 @default("USER")
   isVerified        Boolean                @default(false)
   verificationToken String?
+  verificationTokenExpires DateTime?
+  verificationSentAt DateTime?
   resetToken        String?
   resetTokenExpires DateTime?
   createdAt         DateTime               @default(now())

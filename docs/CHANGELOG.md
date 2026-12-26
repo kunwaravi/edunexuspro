@@ -2,6 +2,26 @@
 
 Format: newest first. Every implementation phase/commit should add an entry with evidence references.
 
+## [2026-12-26] — Auth email verification links + password recovery email delivery (Gmail SMTP, zero cost)
+
+### Added / Changed
+- Migration `20261226120000_add_email_verification_lifecycle`: adds `User.verificationTokenExpires`, `User.verificationSentAt`; one-time grandfathering marks only existing **non-admin** accounts verified; **ADMIN row explicitly excluded and untouched** (admin retains `isVerified=false` and bypasses verification by role).
+- Email validation/normalization (`emailRules.ts`, frontend `emailValidation.ts`): trim/lowercase + syntax checks on register/login/forgot/resend; clear inline error messages; case-insensitive account lookups.
+- Email verification links (no OTP): registration creates pending account, stores SHA-256 token hash + 24h expiry, sends branded email via existing Gmail SMTP, issues no JWT; new `GET /api/auth/verify` (single-use/expiry) and `POST /api/auth/resend-verification` (60s cooldown, route rate limit, generic unknown/verified response); unverified login returns `403 EMAIL_NOT_VERIFIED`; `authenticateToken` blocks unverified non-admin JWTs; ADMIN exempt.
+- Forgot password: actually emails branded reset link via Gmail SMTP (1h expiry, SHA-256 hash in `resetToken`, single-use); generic 200 for unknown emails; honest `502`/`503` errors on provider failure/quota/not-configured — no fake success; frontend shows success only on backend success; added tokenized missing-token alert on reset page.
+- Branded auth email templates (`authEmailTemplates.ts`): verification, password reset, optional email-verified; responsive navy/gold design, action button, fallback link, expiry/security copy, HTML escaping.
+- `emailService`: `QUOTA_EXCEEDED` classification + `isMailConfigured()`; no paid fallback; future Brevo/Resend adapter remains possible via existing `sendMail` abstraction.
+- Frontend LoginPage pending-verification screens (registration + unverified login), resend button with cooldown; Verify page email-token flow navigates to `/login`; no SMTP secrets in frontend.
+
+### Verification (2026-12-26)
+- Backend `npm test` **120 pass / 0 fail** (13 new tests); backend build clean; frontend lint 0 errors/7 pre-existing warnings; frontend build success; `check:design` + `check:perf` pass.
+- Throwaway DB + mock SMTP HTTP E2E: `AUTH_E2E_PASS` (invalid/duplicate email, pending registration, verification link single-use/expired/reuse, resend cooldown, unverified login + forged-JWT middleware block, forgot/reset/new-login/expired/reuse, rate limit, quota + provider-failure honest errors, `/auth/me` token column hiding).
+- Playwright UI E2E: `AUTH_UI_E2E_PASS` (invalid email errors, pending screens/resend, captured verify link success, verified login, forgot/reset/new login, invalid token errors; 0 console errors).
+- Actual Gmail SMTP delivery accepted: registration `emailSent:true` + forgot-password `200` to `edunexuspro@gmail.com` (2 real emails delivered for receipt check).
+- Restored prod clone + migration: admin row byte-identical (`ADMIN_ROW_UNCHANGED=YES`, `isVerified` stays false), 70 non-admin accounts verified, identity digest unchanged, admin login + admin endpoints 200, legacy student login 200, legacy cert verify `200 verified:true`; 35 migrations / 0 failed.
+- Pre-deploy backup: `/root/edunexuspro-backups/nexus_pre_auth_deploy_20261226_152943.dump` (SHA-256 `0f67753b…`, off-server copy matched).
+- **Production NOT deployed yet** — awaiting explicit owner deploy approval. Full report: `docs/engineering/AUTH-EMAIL-VERIFICATION-RECOVERY-REPORT.md`. No Brevo/Resend/paid service activated.
+
 ## [2026-12-22] — Production new-content seed (owner-approved)
 
 ### Executed

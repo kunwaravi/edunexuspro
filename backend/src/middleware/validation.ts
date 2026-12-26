@@ -2,6 +2,15 @@ import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { AppError } from './errorHandler';
 import { APPLICATION_STATUSES, INTERNSHIP_STATUSES } from '../services/internshipService';
+import { EMAIL_FORMAT_ERROR, isValidEmail, normalizeEmail } from '../lib/emailRules';
+
+const emailField = z.preprocess(
+  (value) => (typeof value === 'string' ? normalizeEmail(value) : ''),
+  z.string()
+    .min(1, 'Email is required')
+    .max(254, 'Email address is too long')
+    .refine((value) => isValidEmail(value), { message: EMAIL_FORMAT_ERROR })
+);
 
 export const validate = (schema: z.ZodTypeAny) => {
   return async (req: Request, res: Response, next: NextFunction) => {
@@ -24,12 +33,12 @@ export const validate = (schema: z.ZodTypeAny) => {
 
 export const registerSchema = z.object({
   body: z.object({
-    email: z.string().email(),
+    email: emailField,
     password: z.string().min(8, 'Password must be at least 8 characters long'),
-    name: z.string().min(2),
-    fatherName: z.string().min(2),
-    collegeName: z.string().min(2),
-    branchName: z.string().min(2),
+    name: z.string().trim().min(2, 'Full name is required'),
+    fatherName: z.string().trim().min(2, "Father's name is required"),
+    collegeName: z.string().trim().min(2, 'College / institute is required'),
+    branchName: z.string().trim().min(2, 'Branch / stream is required'),
     phone: z.string().min(10).max(15).optional(),
     referredBy: z.string().optional(),
   }),
@@ -37,14 +46,20 @@ export const registerSchema = z.object({
 
 export const loginSchema = z.object({
   body: z.object({
-    email: z.string().email(),
-    password: z.string(),
+    email: emailField,
+    password: z.string().min(1, 'Password is required'),
   }),
 });
 
 export const forgotPasswordSchema = z.object({
   body: z.object({
-    email: z.string().email(),
+    email: emailField,
+  }),
+});
+
+export const resendVerificationSchema = z.object({
+  body: z.object({
+    email: emailField,
   }),
 });
 
