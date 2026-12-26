@@ -2,6 +2,16 @@
 
 Format: newest first. Every implementation phase/commit should add an entry with evidence references.
 
+## [2026-12-26] — GFG-inspired desktop/mobile navigation + structured footer
+
+### Changed
+- `frontend/src/components/Navbar.tsx`: desktop header now shows direct links (Home, Courses, Practice, Resources dropdown with Learning Paths / Internship Programs / Forum / Verify Certificate, About Us); hamburger is mobile/tablet only; desktop-right keeps search/notifications/theme/profile (logged-in) or theme/Sign In/Get Started (guest). Mobile drawer reorganized to Learn / Explore / Account / Company & Legal with no 10-category grid, career-track cards, duplicate Learning Paths or guest My Certificates; focus trap/body lock/Escape/outside-click/route-close preserved.
+- `frontend/src/App.tsx`: footer redesigned into 4 GFG-inspired columns (EduNexus Pro, Learning, Student Resources, Support & Legal) + bottom copyright/social bar using only existing routes.
+
+### Verification (2026-12-26)
+- Frontend `npm run lint` 0 errors (7 pre-existing warnings); `npm run build` success; `check:design` pass; `check:perf` pass (initial 158.2 KB gz, total 182.1 KB gz, dist 4.90 MB).
+- Playwright checks: desktop 1440 (dropdown, links, no hamburger), laptop 1024, tablet 768, mobile 390 (drawer open/close/scroll-lock/navigation), logged-in profile dropdown, footer 19 links verified; horizontal overflow 0 all viewports; console errors 0.
+
 ## [2026-12-26] — Auth verification/recovery deployed to production + verified
 
 ### Deployed

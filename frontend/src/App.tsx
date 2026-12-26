@@ -129,41 +129,66 @@ function AppRoutes() {
         </ErrorBoundary>
       </main>
 
-      {/* Compact footer */}
-      <footer className="bg-nx-surface border-t border-nx-border py-6 no-print">
-        <div className="container mx-auto px-4">
-          <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
-            {/* Brand */}
-            <div className="flex flex-col items-center md:items-start gap-1.5 text-center md:text-left max-w-xs mx-auto md:mx-0">
-              <Link to="/" className="font-extrabold tracking-tight text-nx-text text-lg">
+      {/* Structured GFG-inspired footer */}
+      <footer className="bg-nx-surface border-t border-nx-border no-print">
+        <div className="container mx-auto px-4 py-10 sm:py-12">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-10">
+
+            {/* Brand column */}
+            <div className="space-y-3">
+              <Link to="/" className="inline-block font-extrabold tracking-tight text-nx-text text-lg">
                 EduNexus<span className="text-nx-primary font-black ml-1.5 text-sm uppercase tracking-widest">Pro</span>
               </Link>
-              <p className="text-nx-text-muted text-sm">Learn. Build. Grow.</p>
-              <p className="text-xs text-nx-text-subtle">© 2026 EduNexus Pro. All rights reserved.</p>
+              <p className="text-nx-text-muted text-sm font-medium">Learn. Build. Grow.</p>
+              <p className="text-nx-text-muted text-sm leading-relaxed max-w-xs">
+                Free engineering learning platform. Learn to code, build real projects and get certified.
+              </p>
+              <Link to="/about" className="inline-block text-sm text-nx-text-muted hover:text-nx-primary transition-colors">
+                About Us
+              </Link>
             </div>
 
-            {/* Essential links + legal */}
-            <nav aria-label="Footer" className="flex flex-wrap justify-center gap-x-8 gap-y-4 text-sm">
-              <div className="flex flex-col items-center md:items-start gap-2">
-                <span className="text-[12px] font-semibold uppercase tracking-wider text-nx-text-subtle">Explore</span>
-                <div className="flex flex-wrap justify-center md:justify-start gap-x-5 gap-y-1.5">
-                  <Link to="/courses" className="text-nx-text-muted hover:text-nx-primary transition-colors">Courses</Link>
-                  <Link to="/about" className="text-nx-text-muted hover:text-nx-primary transition-colors">About Us</Link>
-                  <Link to="/contact" className="text-nx-text-muted hover:text-nx-primary transition-colors">Contact</Link>
-                  <Link to="/verify" className="text-nx-text-muted hover:text-nx-primary transition-colors">Verify Certificate</Link>
-                </div>
-              </div>
-              <div className="flex flex-col items-center md:items-start gap-2">
-                <span className="text-[12px] font-semibold uppercase tracking-wider text-nx-text-subtle">Legal</span>
-                <div className="flex flex-wrap justify-center md:justify-start gap-x-5 gap-y-1.5">
-                  <Link to="/privacy" className="text-nx-text-muted hover:text-nx-primary transition-colors">Privacy Policy</Link>
-                  <Link to="/terms" className="text-nx-text-muted hover:text-nx-primary transition-colors">Terms of Service</Link>
-                  <Link to="/refund" className="text-nx-text-muted hover:text-nx-primary transition-colors">Refund Policy</Link>
-                </div>
-              </div>
-            </nav>
+            {/* Learning */}
+            <div className="space-y-3">
+              <h2 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-nx-text-subtle">Learning</h2>
+              <nav aria-label="Footer learning links" className="flex flex-col items-start gap-2 text-sm">
+                <Link to="/courses" className="text-nx-text-muted hover:text-nx-primary transition-colors">All Courses</Link>
+                <Link to="/paths" className="text-nx-text-muted hover:text-nx-primary transition-colors">Learning Paths</Link>
+                <Link to="/courses?category=programming" className="text-nx-text-muted hover:text-nx-primary transition-colors">Programming</Link>
+                <Link to="/courses?category=web-development" className="text-nx-text-muted hover:text-nx-primary transition-colors">Web Development</Link>
+                <Link to="/courses?category=embedded-systems" className="text-nx-text-muted hover:text-nx-primary transition-colors">Electronics &amp; Embedded Systems</Link>
+              </nav>
+            </div>
 
-            {/* Official socials */}
+            {/* Student Resources */}
+            <div className="space-y-3">
+              <h2 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-nx-text-subtle">Student Resources</h2>
+              <nav aria-label="Footer student resources" className="flex flex-col items-start gap-2 text-sm">
+                <Link to="/practice/arena" className="text-nx-text-muted hover:text-nx-primary transition-colors">Practice Arena</Link>
+                <Link to="/dashboard" className="text-nx-text-muted hover:text-nx-primary transition-colors">Student Dashboard</Link>
+                <Link to="/certificate" className="text-nx-text-muted hover:text-nx-primary transition-colors">My Certificates</Link>
+                <Link to="/verify" className="text-nx-text-muted hover:text-nx-primary transition-colors">Verify Certificate</Link>
+                <Link to="/internship" className="text-nx-text-muted hover:text-nx-primary transition-colors">Internship Programs</Link>
+              </nav>
+            </div>
+
+            {/* Support & Legal */}
+            <div className="space-y-3">
+              <h2 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-nx-text-subtle">Support &amp; Legal</h2>
+              <nav aria-label="Footer support and legal" className="flex flex-col items-start gap-2 text-sm">
+                <Link to="/contact" className="text-nx-text-muted hover:text-nx-primary transition-colors">Contact Us</Link>
+                <Link to="/privacy" className="text-nx-text-muted hover:text-nx-primary transition-colors">Privacy Policy</Link>
+                <Link to="/terms" className="text-nx-text-muted hover:text-nx-primary transition-colors">Terms of Service</Link>
+                <Link to="/refund" className="text-nx-text-muted hover:text-nx-primary transition-colors">Refund Policy</Link>
+              </nav>
+            </div>
+          </div>
+
+          {/* Bottom bar */}
+          <div className="mt-10 pt-6 border-t border-nx-border flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-nx-text-subtle text-center sm:text-left">
+              © 2026 EduNexus Pro. All rights reserved.
+            </p>
             <div className="flex items-center justify-center gap-2">
               {hasTelegramUrl && (
                 <a href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer" aria-label="EduNexus Pro on Telegram" title="Telegram" className="p-2.5 rounded-nx-control border border-nx-border text-nx-text-muted hover:text-nx-signal hover:border-nx-border-strong hover:bg-nx-raised transition-colors">
@@ -182,7 +207,6 @@ function AppRoutes() {
               )}
             </div>
           </div>
-
         </div>
       </footer>
     </div>
