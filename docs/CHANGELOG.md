@@ -2,6 +2,16 @@
 
 Format: newest first. Every implementation phase/commit should add an entry with evidence references.
 
+## [2026-12-26] — Auth verification/recovery deployed to production + verified
+
+### Deployed
+- `scripts/deploy.sh` deployed commit `29c9d24` to production: fresh pre-deploy backup `nexus_20261226_100305.sql` + existing custom pre-deploy backup `nexus_pre_auth_deploy_20261226_152943.dump`; images rebuilt; backend/frontend healthy; **35 migrations / 0 failed** including `20261226120000_add_email_verification_lifecycle`.
+- **Admin safety verified:** pre vs post admin row digest identical `70dbcdb08e112103429d422e21f2f44f`; admin id 74 `role=ADMIN`, `isVerified=false` remains untouched; token columns null; admin login `200` and `/api/auth/me`, `/api/admin/account`, `/api/admin/overview`, `/api/auth/admin/users`, `/api/notifications`, `/api/certificate/admin/all` (41 records) all `200`.
+- **Existing accounts:** users 70, admins 1, `verified_true=69` (all 69 non-admin legacy accounts grandfathered), `verified_false=1` (Admin only), `non_admin_unverified=0`, identity digest `e8e8a027e24f769d89bd303d5b83d408` unchanged.
+- **Certificates/content preserved:** live certificates 1 unchanged, legacy registry 40 (35 verified), courses 34, learning paths 14, challenges 25 unchanged; legacy cert public verify sample `200 verified:true`.
+- **Live auth endpoints verified:** `GET /api/auth/verify?token=invalid` → `400 VERIFICATION_INVALID`; malformed register/login → `400` clear message; unknown forgot → generic `200`; `/health` 200 CONNECTED.
+- **Live browser check:** home 200, courses 34/34, register/forgot inline email validation visible, `/verify?token=invalid` shows clean failure UI, admin UI login → `/dashboard` + `/admin` Staff Portal loads, console errors `0`.
+
 ## [2026-12-26] — Auth email verification links + password recovery email delivery (Gmail SMTP, zero cost)
 
 ### Added / Changed
@@ -20,7 +30,7 @@ Format: newest first. Every implementation phase/commit should add an entry with
 - Actual Gmail SMTP delivery accepted: registration `emailSent:true` + forgot-password `200` to `edunexuspro@gmail.com` (2 real emails delivered for receipt check).
 - Restored prod clone + migration: admin row byte-identical (`ADMIN_ROW_UNCHANGED=YES`, `isVerified` stays false), 70 non-admin accounts verified, identity digest unchanged, admin login + admin endpoints 200, legacy student login 200, legacy cert verify `200 verified:true`; 35 migrations / 0 failed.
 - Pre-deploy backup: `/root/edunexuspro-backups/nexus_pre_auth_deploy_20261226_152943.dump` (SHA-256 `0f67753b…`, off-server copy matched).
-- **Production NOT deployed yet** — awaiting explicit owner deploy approval. Full report: `docs/engineering/AUTH-EMAIL-VERIFICATION-RECOVERY-REPORT.md`. No Brevo/Resend/paid service activated.
+- **Production deployed + verified 2026-12-26** (see entry above). Full report: `docs/engineering/AUTH-EMAIL-VERIFICATION-RECOVERY-REPORT.md`. No Brevo/Resend/paid service activated.
 
 ## [2026-12-22] — Production new-content seed (owner-approved)
 

@@ -1,7 +1,7 @@
 # EduNexus Pro — Authentication, Email Verification & Password Recovery Implementation Report
 
 > **Date:** 2026-12-26
-> **Status:** IMPLEMENTED + FULLY TESTED ON THROWAWAY/CLONE ENVIRONMENTS — **production deployment pending explicit owner approval**
+> **Status:** **IMPLEMENTED + DEPLOYED TO PRODUCTION + VERIFIED (2026-12-26)** — admin account untouched; existing accounts grandfathered; new auth flows live.
 > **Provider:** existing free **Gmail SMTP** configuration (no Brevo/Resend or paid service activated)
 
 ---
@@ -133,9 +133,13 @@ All passed through real HTTP routes:
 
 ## 8. Production deployment status
 
-- **Not yet deployed.** Production database and running app remain untouched by this implementation. New migration `20261226120000_add_email_verification_lifecycle` is pending.
-- **Pre-deploy backup taken:** `/root/edunexuspro-backups/nexus_pre_auth_deploy_20261226_152943.dump` (`chmod 600`, SHA-256 `0f67753bd5a106d93c00abf847212a196c4f1878af6c913fe86cfc05480e6a3d`) + off-server copy `/home/abhi/edunexus-backups/nexus_pre_auth_deploy_20261226_152943.dump` (checksum matched).
-- On deploy, migration executes before app start; it will mark only non-admin existing accounts verified and leave the Admin row entirely unchanged (verified on clone).
+- **DEPLOYED + VERIFIED 2026-12-26** via `scripts/deploy.sh` (commit `29c9d24`).
+- Backups: custom pre-deploy `/root/edunexuspro-backups/nexus_pre_auth_deploy_20261226_152943.dump` (`chmod 600`, SHA-256 `0f67753bd5a106d93c00abf847212a196c4f1878af6c913fe86cfc05480e6a3d`, off-server copy matched) + deploy-script backup `nexus_20261226_100305.sql`.
+- **Migration:** 35 total / 0 failed; `20261226120000_add_email_verification_lifecycle` applied on container start.
+- **Admin row pre/post digest identical:** `70dbcdb08e112103429d422e21f2f44f`; admin id 74, `role=ADMIN`, `isVerified=false` untouched; tokens null; admin login and admin dashboard endpoints all `200`.
+- **User data:** 70 users / 1 admin / `verified_true=69` / `verified_false=1` (Admin) / `non_admin_unverified=0`; identity digest `e8e8a027e24f769d89bd303d5b83d408` unchanged.
+- **Certificates/content:** live certificates 1 unchanged; legacy registry 40 (35 verified); courses 34, paths 14, challenges 25 unchanged; legacy certificate public verify `200 verified:true`.
+- **Live endpoint/UI checks:** invalid verify token `400 VERIFICATION_INVALID`; invalid register/login format `400`; unknown forgot generic `200`; `/health` 200 CONNECTED; live browser checks home/courses/register validation/verify failure UI/admin login/admin panel passed with 0 console errors.
 
 ## 9. Confirmations
 
