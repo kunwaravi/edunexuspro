@@ -11,6 +11,7 @@ Format: newest first. Every implementation phase/commit should add an entry with
 ### Verification (2026-12-26)
 - Frontend `npm run lint` 0 errors (7 pre-existing warnings); `npm run build` success; `check:design` pass; `check:perf` pass (initial 158.2 KB gz, total 182.1 KB gz, dist 4.90 MB).
 - Playwright checks: desktop 1440 (dropdown, links, no hamburger), laptop 1024, tablet 768, mobile 390 (drawer open/close/scroll-lock/navigation), logged-in profile dropdown, footer 19 links verified; horizontal overflow 0 all viewports; console errors 0.
+- **Deployed to production 2026-12-26** via `scripts/deploy.sh` (commit `c352c53`): backend/frontend rebuilt + healthy; live browser verification passed (desktop nav/footer, resources dropdown, mobile drawer bounds/close, admin login → dashboard → Admin Portal profile menu), live console errors `0`, public `/` and `/health` `200`.
 
 ## [2026-12-26] — Auth verification/recovery deployed to production + verified
 
